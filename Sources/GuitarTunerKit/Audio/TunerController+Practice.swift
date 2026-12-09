@@ -52,11 +52,11 @@ public extension TunerController {
 
     /// Plays the whole practice chord — the fastest way to hear what a shape should sound
     /// like before trying to play it.
-    func playPracticeChord() {
+    func playPracticeChord(capoFret: Int? = nil) {
         guard let target = practiceTarget else { return }
         let frequencies = ToneSynthesizer.frequencies(
             of: target,
-            capoFret: selection.capoFret,
+            capoFret: capoFret ?? selection.capoFret,
             referencePitch: selection.referencePitch
         )
         let rate = outputSampleRate

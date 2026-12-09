@@ -1,24 +1,37 @@
 import GuitarTunerKit
 import SwiftUI
 
-/// Chord mode: show a shape, listen to what is actually played, and say which string or
-/// which note is off.
+/// Chord library and listening practice for the current tuning.
 public struct ChordPracticeView: View {
     @Bindable public var controller: TunerController
-
     @State private var selectedRoot: NoteName = .c
-    @State private var selectedVoicingID: String = ChordLibrary.guitar.first?.id ?? ""
+    @State private var selectedQuality: ChordQuality = .major
+    @State private var voicings: [ChordVoicing] = []
+    @State private var selectedIndex = 0
+    @State private var isSearching = false
+    @State private var showFingers = false
+    @State private var checkedString: Int?
+    @State private var checkStarted: TimeInterval = 0
+    @State private var checkedPitch: Double?
+    @State private var checkReady = false
 
-    public init(controller: TunerController) {
-        self.controller = controller
-    }
-
-    private var availableVoicings: [ChordVoicing] {
-        ChordLibrary.guitar.filter { $0.root == selectedRoot }
-    }
+    public init(controller: TunerController) { self.controller = controller }
 
     private var selectedVoicing: ChordVoicing? {
-        availableVoicings.first { $0.id == selectedVoicingID } ?? availableVoicings.first
+        voicings.indices.contains(selectedIndex) ? voicings[selectedIndex] : nil
+    }
+
+    // Open-string pitches include the capo, so generated chord names and heard notes are
+    // concert pitch. The diagram's fret numbers are measured from the capo.
+    private var soundingTuning: TuningPreset {
+        let preset = controller.preset
+        return TuningPreset(id: preset.id, name: preset.name, instrument: preset.instrument,
+                            strings: preset.strings(capoFret: controller.capoFret))
+    }
+
+    private var searchKey: String {
+        "\(selectedRoot.rawValue)-\(selectedQuality.rawValue)-\(controller.capoFret)-" +
+        soundingTuning.strings.map { String($0.midiNumber) }.joined(separator: ",")
     }
 
     public var body: some View {
@@ -28,258 +41,216 @@ public struct ChordPracticeView: View {
                 VStack(spacing: 16) {
                     header
                     chordPicker
-                    diagramCard
-                    liveCard
-                    helpCard
+                    if isSearching {
+                        ProgressView("Finding shapes…").tunerCard()
+                    } else if let voicing = selectedVoicing {
+                        diagramCard(voicing)
+                        liveCard(voicing)
+                        stringCheckCard(voicing)
+                    } else {
+                        Text(controller.preset.isChromatic
+                             ? "Select a tuning with fixed strings on the Tuner page to find chord shapes."
+                             : "No shape found within the current search limits. Try another chord or tuning.")
+                            .foregroundStyle(.secondary).tunerCard()
+                    }
                 }
-                .padding(20)
-                .frame(maxWidth: 640)
-                .frame(maxWidth: .infinity)
+                .padding(20).frame(maxWidth: 640).frame(maxWidth: .infinity)
             }
         }
-        .task {
-            await controller.start()
-            syncTarget()
-        }
-        .onChange(of: selectedRoot) { _, _ in
-            selectedVoicingID = availableVoicings.first?.id ?? ""
-            syncTarget()
-        }
-        .onChange(of: selectedVoicingID) { _, _ in syncTarget() }
+        .task { await controller.start() }
+        .task(id: searchKey) { await searchShapes() }
+        .onChange(of: selectedIndex) { _, _ in selectShape() }
+        .onChange(of: controller.reading) { _, reading in updateStringCheck(reading) }
         .onDisappear { controller.practiceTarget = nil }
     }
 
-    // MARK: - Sections
-
     private var header: some View {
-        HStack(alignment: .center) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Chord practice")
-                    .font(.system(.title2, design: .rounded).weight(.semibold))
-                Text("Strum the shape and watch which string lands where")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+        HStack {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Chord practice").font(.system(.title2, design: .rounded).weight(.semibold))
+                Text("\(controller.preset.name) · \(soundingTuning.noteSummary)")
+                    .font(.caption).foregroundStyle(.secondary)
+                if controller.capoFret > 0 {
+                    Text("Capo \(controller.capoFret): frets are relative to the capo; chord names are sounding pitches.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
             Spacer()
             if !controller.isRunning {
-                Button("Listen") { Task { await controller.start() } }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
+                Button("Listen") { Task { await controller.start() } }.buttonStyle(.borderedProminent)
             }
         }
     }
 
     private var chordPicker: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("Root").tunerSectionTitle()
-                Spacer()
-                Text("\(ChordLibrary.guitar.count) shapes in the library")
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
-            }
+            Text("Choose a chord").tunerSectionTitle()
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
+                HStack {
                     ForEach(NoteName.allCases, id: \.self) { root in
-                        let hasShapes = ChordLibrary.guitar.contains { $0.root == root }
-                        Button {
-                            selectedRoot = root
-                        } label: {
-                            Text(root.sharpName)
-                                .font(.system(.subheadline, design: .rounded).weight(.medium))
-                                .frame(minWidth: 34)
-                                .padding(.vertical, 7)
-                                .padding(.horizontal, 8)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .fill(root == selectedRoot ? TunerTheme.accent : TunerTheme.subtleFill)
-                                )
-                                .foregroundStyle(root == selectedRoot ? TunerTheme.onAccent : Color.primary)
-                                .opacity(hasShapes ? 1 : 0.4)
-                        }
-                        .buttonStyle(.plain)
+                        Button(root.sharpName) { selectedRoot = root }
+                            .buttonStyle(.bordered)
+                            .tint(root == selectedRoot ? TunerTheme.accent : .secondary)
                     }
-                }
-                .padding(.vertical, 2)
-            }
-
-            if !availableVoicings.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        ForEach(availableVoicings) { voicing in
-                            Button {
-                                selectedVoicingID = voicing.id
-                            } label: {
-                                VStack(spacing: 1) {
-                                    Text(voicing.name)
-                                        .font(.system(.headline, design: .rounded))
-                                    Text(voicing.quality.displayName)
-                                        .font(.caption2)
-                                        .foregroundStyle(voicing.id == selectedVoicing?.id ? TunerTheme.onAccent.opacity(0.85) : .secondary)
-                                }
-                                .padding(.vertical, 7)
-                                .padding(.horizontal, 11)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .fill(voicing.id == selectedVoicing?.id ? TunerTheme.accent : TunerTheme.subtleFill)
-                                )
-                                .foregroundStyle(voicing.id == selectedVoicing?.id ? TunerTheme.onAccent : Color.primary)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(.vertical, 2)
                 }
             }
-        }
-        .tunerCard()
-    }
-
-    @ViewBuilder
-    private var diagramCard: some View {
-        if let voicing = selectedVoicing {
-            VStack(spacing: 12) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(voicing.name)
-                        .font(.system(size: 34, weight: .semibold, design: .rounded))
-                    Text(voicing.quality.displayName)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Text(voicing.notes.map { $0.description() }.joined(separator: " "))
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
+            Picker("Quality", selection: $selectedQuality) {
+                ForEach(ChordQuality.allCases) { quality in
+                    Text(quality.displayName).tag(quality)
                 }
-
-                ChordDiagramView(
-                    voicing: voicing,
-                    stringVerdicts: verdicts(for: voicing)
-                )
-
-                HStack(spacing: 10) {
-                    Button {
-                        controller.playPracticeChord()
-                    } label: {
-                        Label("Hear this chord", systemImage: "speaker.wave.2.fill")
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.small)
-
-                    Button {
-                        controller.playReferenceTone(stringIndex: voicing.frets.firstIndex { $0 != nil } ?? 0)
-                    } label: {
-                        Label("Lowest note", systemImage: "music.note")
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-
-                    Spacer()
-                }
-
-                HStack(spacing: 14) {
-                    legendDot(TunerTheme.inTune, "sounds")
-                    legendDot(TunerTheme.sharp, "quiet or missing")
-                    legendDot(Color.black.opacity(0.65), "muted / extra")
-                    Spacer()
-                }
-                .font(.caption2)
             }
-            .tunerCard()
-        }
+        }.tunerCard()
     }
 
-    private func legendDot(_ color: Color, _ label: String) -> some View {
-        HStack(spacing: 5) {
-            Circle().fill(color).frame(width: 8, height: 8)
-            Text(label).foregroundStyle(.secondary)
-        }
+    private func diagramCard(_ voicing: ChordVoicing) -> some View {
+        let fingering = ChordVoicingSearch.simpleFingering(for: voicing)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(voicing.name).font(.system(size: 32, weight: .semibold, design: .rounded))
+                Text(voicing.quality.displayName).foregroundStyle(.secondary)
+                Spacer()
+                Text("Shape \(selectedIndex + 1) of \(voicings.count)").font(.caption)
+            }
+            HStack {
+                Button("Previous") { selectedIndex -= 1 }.disabled(selectedIndex == 0)
+                Button("Next") { selectedIndex += 1 }.disabled(selectedIndex + 1 >= voicings.count)
+                Spacer()
+                Text(voicing.baseFret > 1 ? "Fret \(voicing.baseFret)" : "Open position")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            ChordDiagramView(voicing: voicing, fingerNumbers: showFingers ? fingering : nil)
+                .frame(maxWidth: .infinity)
+            if fingering != nil {
+                Toggle("Show suggested fingers", isOn: $showFingers)
+                if showFingers {
+                    Text("1 = index, 2 = middle, 3 = ring, 4 = little finger. One possible fingering; adjust for your hand.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            } else {
+                Text("Fingering not suggested for this shape; choose fingers that feel comfortable.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Text("Candidate shapes are based on note and fret limits; check that each one is comfortable to play.")
+                .font(.caption).foregroundStyle(.secondary)
+            Button { controller.playPracticeChord(capoFret: 0) } label: {
+                Label("Hear this chord", systemImage: "speaker.wave.2.fill")
+            }.buttonStyle(.borderedProminent)
+        }.tunerCard()
     }
 
-    private var liveCard: some View {
+    private func liveCard(_ voicing: ChordVoicing) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("What the tuner hears").tunerSectionTitle()
+                Text("Notes heard in the chord").tunerSectionTitle()
                 Spacer()
                 if let detection = controller.chordDetection.best {
                     Text("\(detection.name) · \(Int((controller.chordDetection.confidence * 100).rounded()))%")
                         .font(.caption.monospacedDigit())
-                        .foregroundStyle(controller.chordDetection.isConfident ? TunerTheme.inTune : .secondary)
-                } else {
-                    Text(controller.status.isRunning ? "nothing yet" : "not listening")
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
+                } else { Text("Listening…").font(.caption).foregroundStyle(.secondary) }
+            }
+            ChromaBarView(chroma: controller.chroma, expectedPitchClasses: voicing.pitchClasses)
+            if let evaluation = controller.chordEvaluation {
+                Text(evaluation.summary).font(.callout)
+            } else {
+                Text("Strum the chord and let it ring.").font(.callout).foregroundStyle(.secondary)
+            }
+            Text("This detects note names across the chord, not which string played them. Harmonics and room noise can affect the result.")
+                .font(.caption).foregroundStyle(.secondary)
+        }.tunerCard()
+    }
+
+    private func stringCheckCard(_ voicing: ChordVoicing) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Check one string").tunerSectionTitle()
+            Text("Select a sounding string, mute all strings briefly, then pluck only that string while holding the shape.")
+                .font(.caption).foregroundStyle(.secondary)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack {
+                    ForEach(Array(voicing.frets.indices), id: \.self) { index in
+                        if let note = voicing.note(forStringIndex: index) {
+                            Button("\(voicing.frets.count - index): \(note.description())") {
+                                checkedString = index
+                                checkedPitch = nil
+                                checkReady = false
+                                checkStarted = Date.timeIntervalSinceReferenceDate
+                            }
+                            .buttonStyle(.bordered)
+                            .tint(checkedString == index ? TunerTheme.accent : .secondary)
+                        }
+                    }
                 }
             }
-
-            ChromaBarView(
-                chroma: controller.chroma,
-                expectedPitchClasses: selectedVoicing?.pitchClasses ?? []
-            )
-
-            if let evaluation = controller.chordEvaluation {
-                Divider().opacity(0.35)
-                HStack(spacing: 8) {
-                    Image(systemName: evaluation.isCorrect ? "checkmark.circle.fill" : "info.circle.fill")
-                        .foregroundStyle(evaluation.isCorrect ? TunerTheme.inTune : TunerTheme.sharp)
-                    Text(evaluation.summary)
-                        .font(.callout)
-                    Spacer()
-                    Text("\(Int((evaluation.score * 100).rounded()))%")
-                        .font(.callout.monospacedDigit())
+            if let index = checkedString, let expected = voicing.note(forStringIndex: index) {
+                if let pitch = checkedPitch {
+                    let target = NoteMath.frequency(of: expected, referencePitch: controller.referencePitch)
+                    let cents = NoteMath.cents(from: pitch, to: target)
+                    if abs(cents) <= 35 {
+                        Text("Pitch matches \(expected.description()) (\(Int(cents.rounded())) ¢).")
+                            .foregroundStyle(TunerTheme.inTune)
+                    } else {
+                        let heard = NoteMath.nearestNote(forFrequency: pitch, referencePitch: controller.referencePitch)?.note.description() ?? "—"
+                        Text("Heard \(heard); expected \(expected.description()). Try plucking again.")
+                            .foregroundStyle(.secondary)
+                    }
+                } else {
+                    Text(checkReady ? "Waiting for string \(voicing.frets.count - index) · \(expected.description())…" : "Mute the strings briefly, then pluck string \(voicing.frets.count - index).")
                         .foregroundStyle(.secondary)
                 }
-            } else if controller.isRunning {
-                Text("Strum all the strings of the shape and hold them.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
             }
-        }
-        .tunerCard()
+            Text("The microphone cannot verify which physical string you plucked; identical pitches are indistinguishable.")
+                .font(.caption).foregroundStyle(.secondary)
+        }.tunerCard()
     }
 
-    private var helpCard: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("How to practise").tunerSectionTitle()
-            Text("1. Tune first — chord detection assumes the strings are close to pitch (a few tens of cents).")
-            Text("2. Play the shape and let it ring; the diagram colours each string green when its note is heard.")
-            Text("3. \"Missing\" means a note the shape needs was not heard — usually a string that did not sound or a finger muting its neighbour.")
-            Text("4. For single-string accuracy, switch to the Tuner tab and pick that string there.")
+    @MainActor private func searchShapes() async {
+        isSearching = true
+        voicings = []
+        controller.practiceTarget = nil
+        let root = selectedRoot
+        let quality = selectedQuality
+        let tuning = soundingTuning
+        let job = Task.detached(priority: .userInitiated) {
+            ChordVoicingSearch.find(root: root, quality: quality, tuning: tuning)
         }
-        .font(.caption)
-        .foregroundStyle(.secondary)
-        .fixedSize(horizontal: false, vertical: true)
-        .tunerCard()
+        let result = await withTaskCancellationHandler {
+            await job.value
+        } onCancel: {
+            job.cancel()
+        }
+        guard !Task.isCancelled else { return }
+        voicings = result
+        selectedIndex = 0
+        isSearching = false
+        selectShape()
     }
 
-    // MARK: - Helpers
-
-    private func verdicts(for voicing: ChordVoicing) -> [ChordEvaluation.Verdict?] {
-        guard let evaluation = controller.chordEvaluation,
-              evaluation.targetName == voicing.name else {
-            return []
-        }
-        var result: [ChordEvaluation.Verdict?] = Array(repeating: nil, count: voicing.frets.count)
-        for assessment in evaluation.strings where assessment.id < result.count {
-            result[assessment.id] = assessment.verdict
-        }
-        return result
-    }
-
-    private func syncTarget() {
+    private func selectShape() {
+        checkedString = nil
+        checkedPitch = nil
+        checkReady = false
         controller.practiceTarget = selectedVoicing
+    }
+
+    private func updateStringCheck(_ reading: TunerReading) {
+        guard checkedString != nil, Date.timeIntervalSinceReferenceDate - checkStarted > 0.25 else { return }
+        if reading.rms < reading.gate {
+            checkReady = true
+            return
+        }
+        guard checkReady, !reading.isHeld, reading.clarity >= 0.55, let frequency = reading.frequency,
+              frequency.isFinite, frequency > 0 else { return }
+        checkedPitch = frequency
     }
 }
 
-/// Twelve pitch-class bars, highlighting the notes the target chord needs.
+/// Twelve pitch-class bars, highlighting notes the target chord needs.
 public struct ChromaBarView: View {
     public var chroma: ChromaProfile
     public var expectedPitchClasses: Set<Int>
-
     public init(chroma: ChromaProfile, expectedPitchClasses: Set<Int>) {
         self.chroma = chroma
         self.expectedPitchClasses = expectedPitchClasses
     }
-
     public var body: some View {
         GeometryReader { proxy in
             let count = ChromaProfile.pitchClassCount
@@ -288,30 +259,15 @@ public struct ChromaBarView: View {
             HStack(alignment: .bottom, spacing: spacing) {
                 ForEach(0..<count, id: \.self) { pitchClass in
                     let weight = chroma.weight(ofPitchClass: pitchClass)
-                    let isExpected = expectedPitchClasses.contains(pitchClass)
+                    let expected = expectedPitchClasses.contains(pitchClass)
                     VStack(spacing: 3) {
-                        RoundedRectangle(cornerRadius: 3, style: .continuous)
-                            .fill(color(for: pitchClass, weight: weight, isExpected: isExpected))
+                        RoundedRectangle(cornerRadius: 3).fill(expected ? TunerTheme.inTune.opacity(weight >= 0.3 ? 1 : 0.25) : TunerTheme.accent.opacity(0.35))
                             .frame(width: slot, height: max(3, CGFloat(weight) * (proxy.size.height - 16)))
-                        Text(name(for: pitchClass))
-                            .font(.system(size: 8, weight: isExpected ? .semibold : .regular, design: .rounded))
-                            .foregroundStyle(isExpected ? Color.primary : Color.black.opacity(0.35))
+                        Text(NoteName(rawValue: pitchClass)?.sharpName ?? "?")
+                            .font(.system(size: 8, weight: expected ? .semibold : .regular, design: .rounded))
                     }
                 }
-            }
-            .frame(maxHeight: .infinity, alignment: .bottom)
-        }
-        .frame(height: 62)
-    }
-
-    private func color(for pitchClass: Int, weight: Double, isExpected: Bool) -> Color {
-        if isExpected {
-            return weight >= 0.3 ? TunerTheme.inTune : TunerTheme.inTune.opacity(0.25)
-        }
-        return weight >= 0.45 ? TunerTheme.sharp.opacity(0.75) : TunerTheme.accent.opacity(0.35)
-    }
-
-    private func name(for pitchClass: Int) -> String {
-        NoteName(rawValue: pitchClass)?.sharpName ?? "?"
+            }.frame(maxHeight: .infinity, alignment: .bottom)
+        }.frame(height: 62)
     }
 }

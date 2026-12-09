@@ -11,15 +11,18 @@ public struct ChordDiagramView: View {
     /// Optional per-string feedback, indexed like `voicing.frets`.
     public var stringVerdicts: [ChordEvaluation.Verdict?]
     public var showsFretNumbers: Bool
+    public var fingerNumbers: [Int?]?
 
     public init(
         voicing: ChordVoicing,
         stringVerdicts: [ChordEvaluation.Verdict?] = [],
-        showsFretNumbers: Bool = false
+        showsFretNumbers: Bool = false,
+        fingerNumbers: [Int?]? = nil
     ) {
         self.voicing = voicing
         self.stringVerdicts = stringVerdicts
         self.showsFretNumbers = showsFretNumbers
+        self.fingerNumbers = fingerNumbers
     }
 
     private let topInset: CGFloat = 26
@@ -107,9 +110,9 @@ public struct ChordDiagramView: View {
             let dot = CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)
             context.fill(Path(ellipseIn: dot), with: .color(tone))
 
-            if showsFretNumbers {
+            if let label = fingerNumbers.flatMap({ index < $0.count ? $0[index] : nil }) ?? (showsFretNumbers ? fret : nil) {
                 context.draw(
-                    Text("\(fret)")
+                    Text("\(label)")
                         .font(.system(size: radius * 1.1, weight: .semibold, design: .rounded))
                         .foregroundStyle(TunerTheme.onAccent),
                     at: CGPoint(x: x, y: y),
