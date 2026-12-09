@@ -372,3 +372,14 @@ export CLANG_MODULE_CACHE_PATH="${TMPDIR:-/tmp}/guitar-tuner-module-cache"
 ### 和弦指法的资料来源
 
 标准调弦使用 `chords-db` 的社区数据，经脚本筛选后纳入 559 条：筛选检查音高、和弦构成、最低音、手指编号以及横按与空弦/闷弦的冲突。筛选不等于人工演奏验证，指法仍可能不适合某些人。自定义调弦使用简化的独立 Swift 约束模型，参考 Dadabe 的手形模型思路，并明确标为估算。来源、固定版本和许可证见 [ThirdParty/README.md](ThirdParty/README.md)，完整许可也可在 App 设置页查看。
+
+
+## 支持项目
+
+如果这个项目对您有帮助，欢迎自愿支持我的工作。
+
+![Bitcoin 打赏二维码](assets/bitcoin-support.png)
+
+Bitcoin 地址：`bc1qefmn3yq5gyyjq38yxhln34adcv46wmsx4ervvs`
+
+[使用 Bitcoin 钱包打赏](bitcoin:bc1qefmn3yq5gyyjq38yxhln34adcv46wmsx4ervvs)
