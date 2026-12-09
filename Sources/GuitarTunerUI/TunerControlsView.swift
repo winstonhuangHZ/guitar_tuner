@@ -4,6 +4,8 @@ import SwiftUI
 /// Settings card: input mode, tuning preset, reference pitch and in-tune window.
 public struct TunerControlsView: View {
     @Bindable public var controller: TunerController
+    @State private var editingPreset: TuningPreset?
+    @State private var showingEditor = false
 
     public init(controller: TunerController) {
         self.controller = controller
@@ -45,6 +47,13 @@ public struct TunerControlsView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Tuning").tunerSectionTitle()
             Menu {
+                if !controller.customPresets.isEmpty {
+                    Section("Custom") {
+                        ForEach(controller.customPresets) { preset in
+                            Button(preset.name) { controller.preset = preset }
+                        }
+                    }
+                }
                 ForEach(TuningPreset.groups, id: \.instrument) { group in
                     Section(group.instrument) {
                         ForEach(group.presets) { preset in
@@ -82,6 +91,16 @@ public struct TunerControlsView: View {
                 .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
             .buttonStyle(.plain)
+            HStack {
+                Button("New tuning") { editingPreset = nil; showingEditor = true }
+                if controller.customPresets.contains(where: { $0.id == controller.preset.id }) {
+                    Button("Edit") { editingPreset = controller.preset; showingEditor = true }
+                    Button("Delete", role: .destructive) { controller.deleteCustomPreset(id: controller.preset.id) }
+                }
+            }.font(.caption)
+        }
+        .sheet(isPresented: $showingEditor) {
+            CustomTuningEditor(controller: controller, preset: editingPreset)
         }
     }
 

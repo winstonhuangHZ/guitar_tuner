@@ -29,6 +29,15 @@ public struct TunerView: View {
                         statusBanner(message)
                     }
                     gauge
+                    if let suggestion = controller.suggestedString {
+                        HStack {
+                            Text("Are you tuning \(suggestion.detailedName)?")
+                            Spacer()
+                            Button("Select") { controller.stringSelection = .locked(suggestion.id) }
+                        }
+                        .font(.caption)
+                        .tunerCard()
+                    }
                     primaryButton
                     LevelMeterView(
                         level: controller.reading.level,

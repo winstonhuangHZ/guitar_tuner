@@ -39,6 +39,23 @@ func runTuningPresetChecks(_ runner: CheckRunner) {
     runner.near(lowE.centsDeviation(for: sharp), 12, accuracy: 0.001, "12 cents sharp")
     runner.near(lowE.centsDeviation(for: lowE.frequency()), 0, accuracy: 1e-9, "in tune")
 
+    runner.equal(TuningPreset.ostrich.strings.map(\.noteName), ["D2", "D3", "D3", "D3", "D4", "D4"], "Ostrich D")
+    var settings = TunerSettings.default
+    let custom = TuningPreset(id: "custom-test", name: "Mine", instrument: "Custom", strings: [InstrumentString(midiNumber: 40)])
+    settings.customPresets = [custom]
+    settings.presetID = custom.id
+    let restored = try? JSONDecoder().decode(TunerSettings.self, from: JSONEncoder().encode(settings))
+    runner.equal(restored?.preset, custom, "custom tuning survives settings serialization")
+
+    let guess = TuningSuggestion.guess(frequency: NoteMath.frequency(of: Note(midiNumber: 38)),
+        previous: .ostrich, current: .standardGuitar, completed: [0])
+    runner.equal(guess?.id, 1, "after low E, D2 suggests the fifth string by pitch class")
+    runner.equal(guess?.noteName, "A2", "suggestion uses the new tuning's target")
+    runner.isNil(TuningSuggestion.guess(frequency: 123, previous: .ostrich,
+        current: .standardGuitar, completed: [0]), "unrelated pitch does not suggest a string")
+    runner.isNil(TuningSuggestion.guess(frequency: 146.83, previous: .ostrich,
+        current: .standardGuitar, completed: []), "no suggestion before a completed string")
+
     // Drop D lowers only the 6th string.
     runner.equal(TuningPreset.dropD.strings.map(\.noteName), ["D2", "A2", "D3", "G3", "B3", "E4"], "drop D")
     // Bass presets descend below the guitar's range.

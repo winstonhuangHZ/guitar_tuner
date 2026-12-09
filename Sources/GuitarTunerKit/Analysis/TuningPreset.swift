@@ -106,6 +106,11 @@ public extension TuningPreset {
     static let openE = guitar("guitar-open-e", "Open E", [40, 47, 52, 56, 59, 64])
     static let openA = guitar("guitar-open-a", "Open A", [40, 45, 49, 52, 57, 61])
     static let openC = guitar("guitar-open-c", "Open C", [36, 43, 48, 55, 60, 64])
+    // Ostrich tuning: all strings tuned to D, across two octaves.
+    static let ostrich = guitar("guitar-ostrich-d", "Ostrich (D)", [38, 50, 50, 50, 62, 62])
+    static let openDMinor = guitar("guitar-open-d-minor", "Open D Minor", [38, 45, 50, 53, 57, 62])
+    static let openGMinor = guitar("guitar-open-g-minor", "Open G Minor", [38, 43, 50, 55, 58, 62])
+    static let modalG = guitar("guitar-modal-g", "Modal G (DGDGCD)", [38, 43, 50, 55, 60, 62])
     static let dadgad = guitar("guitar-dadgad", "DADGAD", [38, 45, 50, 55, 57, 62])
     static let daddad = guitar("guitar-daddad", "DADDAD", [38, 45, 50, 50, 57, 62])
     static let allFourths = guitar("guitar-all-fourths", "All Fourths", [40, 45, 50, 55, 60, 65])
@@ -200,6 +205,10 @@ public extension TuningPreset {
         .openE,
         .openA,
         .openC,
+        .ostrich,
+        .openDMinor,
+        .openGMinor,
+        .modalG,
         .dadgad,
         .daddad,
         .allFourths,

@@ -81,7 +81,7 @@ final class AnalysisPipeline: @unchecked Sendable {
     func update(selection: TuningSelection, profile: AnalysisProfile) {
         queue.async { [weak self] in
             guard let self else { return }
-            let presetChanged = self.selection.preset.id != selection.preset.id
+            let presetChanged = self.selection.preset != selection.preset
             let referenceChanged = self.selection.referencePitch != selection.referencePitch
             self.selection = selection
             self.chromaAnalyzer.referencePitch = selection.referencePitch

@@ -29,6 +29,7 @@ public struct PitchStabilizer: Sendable {
     private var history: [Double] = []
     private var lastFrequency: Double?
     private var lastUpdate: TimeInterval?
+    private var pendingJump: Double?
 
     public init(configuration: PitchStabilizerConfiguration = .default) {
         self.configuration = configuration
@@ -41,13 +42,22 @@ public struct PitchStabilizer: Sendable {
     public var isTracking: Bool { lastFrequency != nil }
 
     public mutating func process(_ analysis: PitchAnalysis, at time: TimeInterval) -> StabilizedPitch {
-        guard let frequency = analysis.frequency else {
+        guard let frequency = analysis.frequency, frequency.isFinite, frequency > 0 else {
+            pendingJump = nil
             return holdOrClear(analysis: analysis, at: time)
         }
 
         if let last = lastFrequency,
            abs(NoteMath.cents(from: frequency, to: last)) > configuration.resetThresholdCents {
-            history.removeAll(keepingCapacity: true)
+            if let pendingJump, abs(NoteMath.cents(from: frequency, to: pendingJump)) < 80 {
+                history.removeAll(keepingCapacity: true)
+                self.pendingJump = nil
+            } else {
+                pendingJump = frequency
+                return holdOrClear(analysis: analysis, at: time)
+            }
+        } else {
+            pendingJump = nil
         }
 
         history.append(frequency)
@@ -71,6 +81,7 @@ public struct PitchStabilizer: Sendable {
         history.removeAll(keepingCapacity: true)
         lastFrequency = nil
         lastUpdate = nil
+        pendingJump = nil
     }
 
     private mutating func holdOrClear(analysis: PitchAnalysis, at time: TimeInterval) -> StabilizedPitch {

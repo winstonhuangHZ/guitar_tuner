@@ -51,8 +51,13 @@ func runPitchStabilizerChecks(_ runner: CheckRunner) {
     stabilizer = PitchStabilizer()
     _ = stabilizer.process(pitched(82.4069), at: 0)
     _ = stabilizer.process(pitched(82.4069), at: 0.05)
-    let jumped = stabilizer.process(pitched(329.6276), at: 0.1)
-    runner.near(jumped.frequency ?? .nan, 329.6276, accuracy: 0.5, "string change clears the history")
+    let transient = stabilizer.process(pitched(329.6276), at: 0.1)
+    runner.expect(transient.isHeld, "one large jump is held pending confirmation")
+    let jumped = stabilizer.process(pitched(329.6276), at: 0.15)
+    runner.near(jumped.frequency ?? .nan, 329.6276, accuracy: 0.5, "confirmed string change clears the history")
+    _ = stabilizer.process(pitched(80), at: 0.2)
+    let recovered = stabilizer.process(pitched(329.6276), at: 0.25)
+    runner.near(recovered.frequency ?? .nan, 329.6276, accuracy: 0.5, "isolated jump does not replace the tracked note")
 
     // Holding a reading through a brief dropout.
     stabilizer = PitchStabilizer()

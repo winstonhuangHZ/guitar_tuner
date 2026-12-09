@@ -3,6 +3,8 @@ import Foundation
 /// Everything the app remembers between launches.
 public struct TunerSettings: Sendable, Equatable, Codable {
     public var inputMode: AudioInputMode
+    public var customPresets: [TuningPreset]? = nil
+    public var previousPreset: TuningPreset? = nil
     public var presetID: String
     public var referencePitch: Double
     public var inTuneToleranceCents: Double
@@ -60,7 +62,7 @@ public struct TunerSettings: Sendable, Equatable, Codable {
 
     /// The stored preset, falling back to standard tuning if the library changed.
     public var preset: TuningPreset {
-        TuningPreset.preset(id: presetID) ?? .standardGuitar
+        customPresets?.first { $0.id == presetID } ?? TuningPreset.preset(id: presetID) ?? .standardGuitar
     }
 
     public var stringSelection: StringSelection {

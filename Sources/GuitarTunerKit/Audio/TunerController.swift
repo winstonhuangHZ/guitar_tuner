@@ -115,6 +115,9 @@ public final class TunerController {
 
     private var storedInputMode: AudioInputMode = .microphone
     private var storedSelection: TuningSelection = .default
+    private var previousTuning: TuningPreset?
+    private var completedStringIDs: Set<Int> = []
+    public private(set) var suggestedString: InstrumentString?
 
     public var inputMode: AudioInputMode {
         get { storedInputMode }
@@ -134,6 +137,31 @@ public final class TunerController {
             updated.stringSelection = .automatic
             apply(selection: updated)
         }
+    }
+
+    public var customPresets: [TuningPreset] { tunerSettings.customPresets ?? [] }
+
+    public func saveCustomPreset(id: String? = nil, name: String, midiNumbers: [Int]) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, (1...8).contains(midiNumbers.count),
+              midiNumbers.allSatisfy({ (23...88).contains($0) }) else { return }
+        let preset = TuningPreset(id: id ?? "custom-\(UUID().uuidString)", name: trimmed,
+            instrument: "Custom", strings: midiNumbers.enumerated().map {
+                InstrumentString(midiNumber: $0.element, label: "String \(midiNumbers.count - $0.offset)")
+            })
+        var presets = customPresets
+        if let index = presets.firstIndex(where: { $0.id == preset.id }) { presets[index] = preset }
+        else { presets.append(preset) }
+        tunerSettings.customPresets = presets
+        // Force refresh even when editing the currently selected preset.
+        self.preset = preset
+        scheduleSettingsSave()
+    }
+
+    public func deleteCustomPreset(id: String) {
+        tunerSettings.customPresets = customPresets.filter { $0.id != id }
+        if preset.id == id { preset = .standardGuitar }
+        scheduleSettingsSave()
     }
 
     public var referencePitch: Double {
@@ -221,6 +249,7 @@ public final class TunerController {
         self.historyStore = historyStore
         let settings = settingsStore.load()
         self.tunerSettings = settings
+        self.previousTuning = settings.previousPreset
 
         var selection = TuningSelection.default
         selection.preset = settings.preset
@@ -379,7 +408,13 @@ public final class TunerController {
 
     private func apply(selection: TuningSelection) {
         guard selection != storedSelection else { return }
-        let presetChanged = selection.preset.id != storedSelection.preset.id
+        let presetChanged = selection.preset != storedSelection.preset
+        if presetChanged {
+            previousTuning = storedSelection.preset
+            tunerSettings.previousPreset = previousTuning
+            completedStringIDs.removeAll()
+            suggestedString = nil
+        }
         storedSelection = selection
         if presetChanged {
             lastStableTarget = nil
@@ -419,6 +454,7 @@ public final class TunerController {
 
     private func apply(reading newReading: TunerReading) {
         reading = newReading
+        updateStringSuggestion(newReading)
         if isRunning {
             hasAudioFrames = true
             audioDiagnostic = nil
@@ -429,6 +465,22 @@ public final class TunerController {
         appendHistoryPoint(cents: newReading.cents, isHeld: newReading.isHeld)
         updateHaptics(isInTune: newReading.isInTune)
         recordTuningSample(from: newReading)
+    }
+
+    private func updateStringSuggestion(_ reading: TunerReading) {
+        suggestedString = nil
+        guard capoFret == 0, case .automatic = stringSelection, let previousTuning,
+              previousTuning.strings.count == preset.strings.count,
+              !reading.isHeld, let frequency = reading.frequency, frequency.isFinite,
+              frequency > 0 else { return }
+        if reading.isInTune, case let .string(string) = reading.target?.kind,
+           preset.strings.filter({ $0.midiNumber == string.midiNumber }).count == 1 {
+            completedStringIDs.insert(string.id)
+        }
+        guard let target = TuningSuggestion.guess(frequency: frequency, previous: previousTuning,
+            current: preset, completed: completedStringIDs, referencePitch: referencePitch),
+            reading.target?.id != "string-\(target.id)" else { return }
+        suggestedString = target
     }
 
     /// A chroma frame arrived: identify the chord and score it against the practice target.

@@ -54,7 +54,7 @@ public struct TunerEvaluator: Sendable {
             timestamp: timestamp
         )
 
-        guard let frequency = stabilized.frequency else {
+        guard let frequency = stabilized.frequency, frequency.isFinite, frequency > 0 else {
             currentTargetID = nil
             return reading
         }
@@ -67,6 +67,12 @@ public struct TunerEvaluator: Sendable {
             return reading
         }
 
+        // Far-away or invalid measurements are not useful tuning instructions.
+        guard match.cents.isFinite, abs(match.cents) <= 4800 else {
+            currentTargetID = nil
+            reading.frequency = nil
+            return reading
+        }
         currentTargetID = match.target.id
         reading.target = match.target
         reading.cents = match.cents
