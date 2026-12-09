@@ -195,6 +195,10 @@ public struct SettingsView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("About").tunerSectionTitle()
             Text("Audio is analysed on device, never recorded and never uploaded. Settings and tuning history stay in this app's local storage.")
+            DisclosureGroup("Third-party credits and licenses") {
+                Text(ThirdPartyNotices.text).textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             if controller.sampleRate > 0 {
                 Text(String(format: "Input format: %.1f kHz", controller.sampleRate / 1000))
             }

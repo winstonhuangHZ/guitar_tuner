@@ -12,17 +12,20 @@ public struct ChordDiagramView: View {
     public var stringVerdicts: [ChordEvaluation.Verdict?]
     public var showsFretNumbers: Bool
     public var fingerNumbers: [Int?]?
+    public var barres: [ChordFingering.Barre]
 
     public init(
         voicing: ChordVoicing,
         stringVerdicts: [ChordEvaluation.Verdict?] = [],
         showsFretNumbers: Bool = false,
-        fingerNumbers: [Int?]? = nil
+        fingerNumbers: [Int?]? = nil,
+        barres: [ChordFingering.Barre] = []
     ) {
         self.voicing = voicing
         self.stringVerdicts = stringVerdicts
         self.showsFretNumbers = showsFretNumbers
         self.fingerNumbers = fingerNumbers
+        self.barres = barres
     }
 
     private let topInset: CGFloat = 26
@@ -78,6 +81,18 @@ public struct ChordDiagramView: View {
                 .font(.system(size: 10, weight: .medium, design: .rounded))
                 .foregroundStyle(Color.black.opacity(0.5))
             context.draw(text, at: CGPoint(x: gridWidth + 14, y: nutY + fretHeight / 2), anchor: .center)
+        }
+
+        // Draw the finger's span behind the individual notes.
+        for barre in barres where barre.firstString >= 0 && barre.lastString < stringCount {
+            let relativeFret = barre.fret - voicing.baseFret + 1
+            guard (1...fretCount).contains(relativeFret) else { continue }
+            let y = nutY + (CGFloat(relativeFret) - 0.5) * fretHeight
+            var path = Path()
+            path.move(to: CGPoint(x: CGFloat(barre.firstString) * spacing, y: y))
+            path.addLine(to: CGPoint(x: CGFloat(barre.lastString) * spacing, y: y))
+            context.stroke(path, with: .color(Color.black.opacity(0.78)),
+                           style: StrokeStyle(lineWidth: min(spacing, fretHeight) * 0.58, lineCap: .round))
         }
 
         // Dots, open and muted markers.

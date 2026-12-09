@@ -18,6 +18,17 @@ public enum ChordVoicingSearch {
             }
         }
 
+        // Bring in source-attributed, mechanically validated standard-tuning shapes.
+        for entry in CommunityChordLibrary.forChord(root: root, quality: quality, tuning: tuning) {
+            guard seen.insert(entry.frets).inserted else { continue }
+            let positive = entry.frets.compactMap { $0 }.filter { $0 > 0 }
+            guard positive.isEmpty || positive.max()! - positive.min()! <= 3 else { continue }
+            let id = "community-\(root.rawValue)-\(quality.rawValue)-" + entry.frets.map { $0.map(String.init) ?? "x" }.joined(separator: "-")
+            result.append(ChordVoicing(id: id, root: root, quality: quality, tuning: tuning,
+                frets: entry.frets, baseFret: max(1, positive.min() ?? 1)))
+            if result.count >= limit { return Array(result.prefix(limit)) }
+        }
+
         for base in 1...12 {
             if Task.isCancelled { return [] }
             var candidates: [(voicing: ChordVoicing, score: Int)] = []
@@ -25,11 +36,12 @@ public enum ChordVoicingSearch {
             func search(_ index: Int, _ pitches: Set<Int>, _ pressed: Int, _ sounding: Int) {
                 guard !Task.isCancelled else { return }
                 if index == count {
-                    guard sounding >= min(3, count), pressed <= 4, required.isSubset(of: pitches),
+                    guard sounding >= min(3, count), required.isSubset(of: pitches),
                           pitches.contains(root.rawValue), seen.insert(frets).inserted else { return }
                     let actual = zip(tuning.strings, frets).compactMap { string, fret in fret.map { string.midiNumber + $0 } }
                     // Root-position candidates avoid presenting inversions under an unqualified name.
                     guard let lowest = actual.min(), lowest % 12 == root.rawValue else { return }
+                    guard ChordFingeringSolver.solve(frets) != nil else { return }
                     let positives = frets.compactMap { $0 }.filter { $0 > 0 }
                     let span = (positives.max() ?? 0) - (positives.min() ?? 0)
                     let id = "generated-\(root.rawValue)-\(quality.rawValue)-" + frets.map { $0.map(String.init) ?? "x" }.joined(separator: "-")
@@ -44,7 +56,7 @@ public enum ChordVoicingSearch {
                 search(index + 1, pitches, pressed, sounding)
                 let choices = [0] + Array(base...(base + 3))
                 for fret in choices where allowed.contains((string.midiNumber + fret) % 12) {
-                    guard pressed + (fret > 0 ? 1 : 0) <= 4 else { continue }
+                    guard pressed + (fret > 0 ? 1 : 0) <= 8 else { continue }
                     frets[index] = fret
                     search(index + 1, pitches.union([(string.midiNumber + fret) % 12]),
                            pressed + (fret > 0 ? 1 : 0), sounding + 1)
@@ -60,19 +72,8 @@ public enum ChordVoicingSearch {
         return Array(result.prefix(limit))
     }
 
-    /// Conservative suggestion only: one distinct fret per finger, no inferred barre.
-    public static func simpleFingering(for voicing: ChordVoicing) -> [Int?]? {
-        let pressed = voicing.frets.enumerated().compactMap { index, fret -> (Int, Int)? in
-            guard let fret, fret > 0 else { return nil }
-            return (index, fret)
-        }
-        guard !pressed.isEmpty, pressed.count <= 4,
-              Set(pressed.map { $0.1 }).count == pressed.count,
-              (pressed.map { $0.1 }.max() ?? 0) - (pressed.map { $0.1 }.min() ?? 0) <= 3 else { return nil }
-        var result = [Int?](repeating: nil, count: voicing.frets.count)
-        for (finger, item) in pressed.sorted(by: { $0.1 < $1.1 }).enumerated() {
-            result[item.0] = finger + 1
-        }
-        return result
+    /// Known data is preferred; generated assignments remain explicitly labelled estimates.
+    public static func fingering(for voicing: ChordVoicing) -> ChordFingering? {
+        CommunityChordLibrary.fingering(for: voicing) ?? ChordFingeringSolver.solve(voicing.frets)
     }
 }

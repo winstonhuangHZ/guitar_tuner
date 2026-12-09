@@ -103,7 +103,7 @@ public struct ChordPracticeView: View {
     }
 
     private func diagramCard(_ voicing: ChordVoicing) -> some View {
-        let fingering = ChordVoicingSearch.simpleFingering(for: voicing)
+        let fingering = ChordVoicingSearch.fingering(for: voicing)
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text(voicing.name).font(.system(size: 32, weight: .semibold, design: .rounded))
@@ -118,16 +118,19 @@ public struct ChordPracticeView: View {
                 Text(voicing.baseFret > 1 ? "Fret \(voicing.baseFret)" : "Open position")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            ChordDiagramView(voicing: voicing, fingerNumbers: showFingers ? fingering : nil)
+            ChordDiagramView(voicing: voicing, fingerNumbers: showFingers ? fingering?.fingers : nil,
+                barres: showFingers ? (fingering?.barres ?? []) : [])
                 .frame(maxWidth: .infinity)
             if fingering != nil {
                 Toggle("Show suggested fingers", isOn: $showFingers)
                 if showFingers {
-                    Text("1 = index, 2 = middle, 3 = ring, 4 = little finger. One possible fingering; adjust for your hand.")
+                    Text(fingering?.source == .community
+                         ? "Community reference · 1 index, 2 middle, 3 ring, 4 little. Adjust for your hand."
+                         : "Estimated fingering · 1 index, 2 middle, 3 ring, 4 little. Check that it is comfortable.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             } else {
-                Text("Fingering not suggested for this shape; choose fingers that feel comfortable.")
+                Text("No fingering suggestion is available for this shape.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Text("Candidate shapes are based on note and fret limits; check that each one is comfortable to play.")

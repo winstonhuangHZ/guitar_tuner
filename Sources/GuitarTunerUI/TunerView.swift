@@ -95,7 +95,7 @@ public struct TunerView: View {
     private var header: some View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Guitar Tuner")
+                Text("Guitar Toolkit")
                     .font(.system(.title2, design: .rounded).weight(.semibold))
                 HStack(spacing: 6) {
                     Text("\(controller.inputMode.displayName) mode")

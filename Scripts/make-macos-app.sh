@@ -7,7 +7,7 @@
 #
 # Why bundle at all: a bare executable launched with `swift run` is attributed to the
 # terminal for the microphone permission prompt. Running from a bundle makes macOS show
-# "Guitar Tuner would like to access the microphone" and keeps the grant stable.
+# "Guitar Toolkit would like to access the microphone" and keeps the grant stable.
 set -euo pipefail
 
 CONFIGURATION="${1:-release}"
@@ -27,7 +27,7 @@ echo "▸ Building GuitarTunerMac ($CONFIGURATION)…"
 swift build "${build_flags[@]}"
 
 BIN_DIR="$(swift build -c "$CONFIGURATION" --show-bin-path)"
-APP="$ROOT/build/GuitarTuner.app"
+APP="$ROOT/build/Guitar Toolkit.app"
 
 # Guard against ever removing anything outside the repo's build directory.
 if [[ -z "$APP" || "$APP" != "$ROOT/build/"* ]]; then

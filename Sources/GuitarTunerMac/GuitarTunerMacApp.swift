@@ -29,7 +29,7 @@ struct GuitarTunerMacApp: App {
     #endif
 
     var body: some Scene {
-        WindowGroup("Guitar Tuner") {
+        WindowGroup("Guitar Toolkit") {
             AppView(controller: controller)
                 .preferredColorScheme(.light)
         }

@@ -1,4 +1,4 @@
-# Guitar Tuner
+# Guitar Toolkit
 
 用 Swift + SwiftUI 写的吉他调音器，一套代码同时支持 **iOS 17+** 和 **macOS 14+**。
 
@@ -29,7 +29,7 @@ swift run GuitarTunerMac
 
 ```bash
 ./Scripts/make-macos-app.sh
-open build/GuitarTuner.app
+open "build/Guitar Toolkit.app"
 ```
 
 跑自检（6439 项，覆盖音名/音分换算、35 组预设、门限、检测精度、稳定器、环形缓冲、目标匹配、滤波配置、FFT 频谱、46 个和弦指法、和弦质量判定与练习反馈）：
@@ -66,7 +66,7 @@ swift Scripts/verify-app-icon.swift   # 取样校验：透明留白、指针、�
 
 | 路径 | 用途 |
 | --- | --- |
-| `Resources/AppIcon.icns` | macOS 图标，`Scripts/make-macos-app.sh` 会复制进 `GuitarTuner.app/Contents/Resources/` |
+| `Resources/AppIcon.icns` | macOS 图标，`Scripts/make-macos-app.sh` 会复制进 `Guitar Toolkit.app/Contents/Resources/` |
 | `Resources/AppIcon.iconset/` | 中间产物（16–1024 px），方便手动微调或交给设计师 |
 | `Platforms/iOS/Assets.xcassets/AppIcon.appiconset/` | iOS 的 1024 px 图标（不带 alpha，iOS 不接受透明通道） |
 
@@ -196,7 +196,7 @@ NSDF(τ) = 2 · Σ x[j]·x[j+τ] / Σ (x[j]² + x[j+τ]²)      ∈ [-1, 1]
 | 挂留/加音/六和弦 | Csus4 Dsus4 Asus2 Asus4 Esus4 Cadd9 C6 Bm7♭5 |
 | 强力和弦 | E5 A5 D5 G5 |
 
-指板图使用当前调弦的空弦音生成候选：圆点=按弦品、○=空弦、×=不弹，底部是实际发出的音名。可切换多个把位；简单指型可选显示建议手指编号。候选只限制音符、最低音、按弦数量和品位跨度，不能保证适合每个人的手。启用变调夹时品位从变调夹起算，和弦名及音名为实际发声。搜索最多到第 15 品，仅列根音最低的候选，缺省不超过 4 根按弦、3 品跨度；某些调弦可能找不到候选。
+指板图使用当前调弦的空弦音生成候选：圆点=按弦品、○=空弦、×=不弹，底部是实际发出的音名。可切换多个把位；可选显示手指编号及横按线。标准调弦优先匹配 chords-db 社区指法；其他候选由简化约束模型估算，并在界面上区分来源。模型不保证适合每个人的手。启用变调夹时品位从变调夹起算，和弦名及音名为实际发声。搜索最多到第 15 品，仅列根音最低的候选，最多 3 品跨度；某些调弦可能找不到候选。横按模型目前只估算一条食指横按，不跨空弦或闷弦，也不使用拇指。
 
 ### 和弦识别是怎么做的
 
@@ -312,12 +312,12 @@ swift build && ./Scripts/verify-audio-callbacks.sh
 
 它会反汇编产物，确认所有接收 `AVAudioPCMBuffer` 的回调里都不含主 actor 断言（修复前 tap 的 partial apply thunk 里就有）。
 
-顺带一提：重新构建会改变 ad-hoc 签名，macOS 的麦克风授权是按签名记录的。如果更新后第一次运行拿不到音频，去「系统设置 → 隐私与安全性 → 麦克风」把 Guitar Tuner 的开关关掉再打开；实在不行用 `tccutil reset Microphone com.example.guitartuner` 清掉这条记录重新授权。
+顺带一提：重新构建会改变 ad-hoc 签名，macOS 的麦克风授权是按签名记录的。如果更新后第一次运行拿不到音频，去「系统设置 → 隐私与安全性 → 麦克风」把 Guitar Toolkit 的开关关掉再打开；实在不行用 `tccutil reset Microphone com.example.guitartuner` 清掉这条记录重新授权。
 
 想确认音频到底有没有进来，可以用 trace 模式启动：
 
 ```bash
-GUITAR_TUNER_TRACE=/tmp/tuner.log open -a build/GuitarTuner.app
+GUITAR_TUNER_TRACE=/tmp/tuner.log open -a "build/Guitar Toolkit.app"
 ```
 
 日志里会写明权限状态、引擎采样率、以及分析循环每 100 帧的 RMS / 清晰度 / 测到的频率。
@@ -331,10 +331,10 @@ GUITAR_TUNER_TRACE=/tmp/tuner.log open -a build/GuitarTuner.app
 3. 引擎已运行但 2.5 秒内一帧数据都没到，会显示提示并说明原因（多半就是上面那个归属问题）。
 4. 出错横幅带 **Try again** 和 **Open microphone settings**（macOS 会直接跳到"隐私与安全性 → 麦克风"）。
 
-最省事的做法仍然是打成 App bundle，让 macOS 用 "Guitar Tuner" 自己的身份弹授权：
+最省事的做法仍然是打成 App bundle，让 macOS 用 "Guitar Toolkit" 自己的身份弹授权：
 
 ```bash
-./Scripts/make-macos-app.sh && open build/GuitarTuner.app
+./Scripts/make-macos-app.sh && open "build/Guitar Toolkit.app"
 ```
 
 **一点声音都没有**：确认系统输入设备选的是你要用的那个麦克风；电平条上的白色竖线是当前 RMS 门限，信号不越过它就不会参与识别（把琴靠近麦克风，或让环境安静一些）。
@@ -368,3 +368,7 @@ export CLANG_MODULE_CACHE_PATH="${TMPDIR:-/tmp}/guitar-tuner-module-cache"
 原有滤波、自适应门限和周期清晰度筛选继续使用；大幅跳变需连续两帧一致才切换，孤立的错误音高不会立即替换当前音。极端异常的音分读数不会显示。此处理不能分离所有持续的周期性噪声；遇到误判可靠近麦克风、单独拨一根弦并手动锁弦。
 
 切换两个弦数相同的固定调弦后，自动模式会参考上一方案和本次已识别调准的弦；若当前音接近另一根尚未调准的弦在上一方案中的音（优先匹配原八度，也允许同音名的其他八度），会显示 “Are you tuning …?”。提示仅供参考，可点 Select 手动锁定，不会改变自动识别。重复音高无法单凭声音区分，推测可能有误；变调夹启用时不显示该提示。已完成弦的推测只在当前会话保留，上一调弦方案保存在本机。
+
+### 和弦指法的资料来源
+
+标准调弦使用 `chords-db` 的社区数据，经脚本筛选后纳入 559 条：筛选检查音高、和弦构成、最低音、手指编号以及横按与空弦/闷弦的冲突。筛选不等于人工演奏验证，指法仍可能不适合某些人。自定义调弦使用简化的独立 Swift 约束模型，参考 Dadabe 的手形模型思路，并明确标为估算。来源、固定版本和许可证见 [ThirdParty/README.md](ThirdParty/README.md)，完整许可也可在 App 设置页查看。
