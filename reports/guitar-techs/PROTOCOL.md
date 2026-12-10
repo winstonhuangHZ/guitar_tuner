@@ -28,6 +28,15 @@ python3 Scripts/benchmarks/run_single_notes.py
 python3 Scripts/benchmarks/rescore_single_notes.py
 python3 Scripts/benchmarks/run_archive.py data/Guitar-TECHS/P3_music.zip
 python3 Scripts/benchmarks/rescore_archive.py data/Guitar-TECHS/P3_music.zip
+for player in P1 P2; do
+  for category in scales techniques; do
+    python3 Scripts/benchmarks/run_archive.py "data/Guitar-TECHS/${player}_${category}.zip"
+    python3 Scripts/benchmarks/rescore_archive.py "data/Guitar-TECHS/${player}_${category}.zip"
+  done
+  python3 Scripts/benchmarks/run_archive.py "data/Guitar-TECHS/${player}_chords.zip" --presets standard chromatic
+  python3 Scripts/benchmarks/rescore_archive.py "data/Guitar-TECHS/${player}_chords.zip"
+done
+python3 Scripts/benchmarks/locked_strings.py
 python3 Scripts/benchmarks/gate_sensitivity.py
 python3 Scripts/benchmarks/synthetic_stress.py
 python3 Scripts/benchmarks/bend_stress.py
@@ -38,7 +47,7 @@ swift run GuitarTunerChecks
 ./Scripts/verify-audio-callbacks.sh
 ```
 
-The synthetic scripts additionally require NumPy and SciPy. `run_archive.py` supports the other archive categories when filenames pair unambiguously; it logs and fails on unmatched items rather than silently excluding them. `score_pitch.py` supports `--max-after-start 1.2` for onset-window sensitivity and `--midi-offset-seconds` for alignment sensitivity. Raw replay tables and per-event records are in the ignored data directory; checked-in summaries are derived outputs. When reproducing after modifying a replay binary, remove or relocate prior generated results first: `run_archive.py` and `run_single_notes.py` currently skip already existing output pairs. Never delete original archives when refreshing results.
+The synthetic scripts additionally require NumPy and SciPy. `run_archive.py` accepts `--sources directinput`, `micamp`, `ego`, or `exo` to shard non-overlapping work and supports the other archive categories when filenames pair unambiguously; it logs and fails on unmatched items rather than silently excluding them. `score_pitch.py` supports `--max-after-start 1.2` for onset-window sensitivity and `--midi-offset-seconds` for alignment sensitivity. Raw replay tables and per-event records are in the ignored data directory; checked-in summaries are derived outputs. When reproducing after modifying a replay binary, remove or relocate prior generated results first: `run_archive.py` and `run_single_notes.py` currently skip already existing output pairs. Never delete original archives when refreshing results.
 
 ## Controlled stress tests
 

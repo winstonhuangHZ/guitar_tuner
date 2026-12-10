@@ -96,7 +96,7 @@ public struct MetronomeView: View {
             }
             .frame(maxWidth: .infinity)
 
-            TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !controller.isMetronomeRunning)) { context in
                 let pulse = beatPulse(at: context.date)
                 Text("\(controller.metronomeTempo.rounded(), specifier: "%.0f") BPM")
                     .font(.system(size: 40, weight: .semibold, design: .rounded))

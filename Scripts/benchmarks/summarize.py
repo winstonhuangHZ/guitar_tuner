@@ -132,3 +132,38 @@ for path in sorted((DATA/'results/alignment_sensitivity').glob('*.json')):
 if rows:
     with (OUT/'alignment-sensitivity.csv').open('w',newline='') as f:
         w=csv.DictWriter(f,fieldnames=rows[0].keys());w.writeheader();w.writerows(rows)
+
+# Locked-string tests each score a single open-note event on its labeled track.
+rows=[]
+for path in sorted((DATA/'results/locked_strings').glob('*.json')):
+    player,source,mode,string=path.stem.split('_')
+    result=json.loads(path.read_text()); x=result['frame_totals']
+    rows.append({'player':player,'source':source,'mode':mode,'string':string,'midi':result['only_midi'],
+        'events_with_frames':result['events_with_frames'],'frames':x['frames'],
+        'raw_detected':x['raw_detected'],'raw_correct':x['raw_correct'],
+        'selected_target_correct':x['selected_target_correct'],'display_within_50c':x['display_within_50c'],
+        'held':x['held'],'harmonic_folds':x['harmonic_folds']})
+if rows:
+    with (OUT/'locked-strings.csv').open('w',newline='') as f:
+        w=csv.DictWriter(f,fieldnames=rows[0].keys(),lineterminator='\n');w.writeheader();w.writerows(rows)
+
+# Timings apply only to the offline analyzer on this particular host and workload.
+rows=[]
+for path in sorted((DATA/'results/candidate_policy').glob('*.csv')):
+    columns={'pitch_processing_ms':[], 'chord_processing_ms':[]}
+    with path.open(newline='') as f:
+        for row in csv.DictReader(f):
+            for key in columns:
+                if row.get(key): columns[key].append(float(row[key]))
+    for key, values in columns.items():
+        values.sort()
+        if not values: continue
+        def percentile(q):
+            index=(len(values)-1)*q; lower=int(index); upper=min(lower+1,len(values)-1)
+            return values[lower]+(values[upper]-values[lower])*(index-lower)
+        rows.append({'recording':path.stem,'component':key,'frames':len(values),'median_ms':percentile(.5),
+                     'p95_ms':percentile(.95),'p99_ms':percentile(.99),'max_ms':values[-1],
+                     'frames_over_50ms':sum(x>50 for x in values)})
+if rows:
+    with (OUT/'processing-time.csv').open('w',newline='') as f:
+        w=csv.DictWriter(f,fieldnames=rows[0].keys(),lineterminator='\n');w.writeheader();w.writerows(rows)

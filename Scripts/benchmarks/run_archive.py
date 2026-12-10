@@ -14,6 +14,7 @@ DATA = ROOT/'data/Guitar-TECHS'
 parser = argparse.ArgumentParser()
 parser.add_argument('archive', type=Path)
 parser.add_argument('--modes', nargs='+', choices=['microphone','pickup'], default=['microphone','pickup'])
+parser.add_argument('--sources', nargs='+', choices=['directinput','micamp','ego','exo'])
 parser.add_argument('--presets', nargs='+', choices=['standard','chromatic'], default=['standard'])
 args = parser.parse_args()
 results = DATA/'results'/args.archive.stem
@@ -27,6 +28,8 @@ with zipfile.ZipFile(args.archive) as z:
     names = [n for n in z.namelist() if '__MACOSX' not in n and not Path(n).name.startswith('.')]
     mids = [n for n in names if n.lower().endswith('.mid')]
     sounds = [n for n in names if n.lower().endswith(('.wav','.mp3'))]
+    if args.sources:
+        sounds = [n for n in sounds if Path(n).stem.split('_', 1)[0] in args.sources]
     by_key = {}
     for name in mids: by_key.setdefault(suffix(name), []).append(name)
     print(f'Archive {args.archive.name}: {len(mids)} MIDI, {len(sounds)} audio', flush=True)

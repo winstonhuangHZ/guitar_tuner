@@ -1,6 +1,6 @@
 # Guitar-TECHS reliability audit — working findings
 
-**Status: incomplete; all nine archives were downloaded and verified, but chord evaluation remains in progress.** See [PROTOCOL.md](PROTOCOL.md) for scope, attribution, exact definitions, commands and limitations. This is an audit of the software at repository baseline `b6c6344`, plus the oversized-buffer fix made during this audit. It is not a certification or a representative population study.
+**Status: incomplete; all nine archives were downloaded and verified, but chord evaluation remains in progress.** See [PROTOCOL.md](PROTOCOL.md) for scope, attribution, exact definitions, commands and limitations. This is an audit of the software at repository baseline `b6c6344`, plus the oversized-buffer and bass-weight bounds fixes made during this audit. It is not a certification or a representative population study.
 
 ## Integrity and existing checks
 
@@ -28,6 +28,12 @@ The table uses 0.2–1.2 seconds after annotated onset, retaining eligible frame
 These denominators contain correlated frames from the same recording, and players differ in equipment/room. In P1, the entire annotated note interior has a much lower raw-detection rate than the early window (e.g. 43.5% direct input), often after notes have decayed. The stabilizer intentionally holds its last reading for up to 1.5 s, so a correct held display must not be mistaken for fresh detected audio. MIDI note-off time is not acoustic audibility ground truth; analyze signal level or listen before calling every later missing frame a failure.
 
 In the inspected P1 single-note MIDI, there are 142 note-on/off events; the 0.3 s / velocity-20 filter retains 138, but one retained event has no frame after the two 0.2 s edge exclusions. P2 has 137 parsed events, 134 retained with this rule; verify any discrepancy against the authors' nominal 138-note description rather than treating the nominal count as a file-level guarantee.
+
+## Locked open-string checks
+
+The benchmark also replayed the eight single-note recordings with each of the six standard strings explicitly locked (48 replay configurations), scoring only that string's annotated open note during the 0.2–1.2 s onset window. This is a narrow check, not a test of all fretted notes or all real tuning conditions. The P1 MIDI provides six eligible open-string events; in P2 the low E event fails the velocity-20 filter and the D-string open note is absent from the MIDI, leaving four eligible events per source. The detailed results are in [locked-strings.csv](locked-strings.csv).
+
+For P1's head-mounted recording, 53 of 121 eligible frames had a correct fresh raw pitch; 59 frames were held and 11 used harmonic folding. The display's target deviation was within 50 cents on all 121 frames, but this includes held readings and folded harmonics, so it must not be interpreted as 121 independent fresh measurements. In the other P1 sources, 105–115 of 121 frames had correct raw pitch. These small single-event samples and the MIDI timing uncertainty limit generalization.
 
 ## Scale recordings
 
@@ -74,8 +80,13 @@ On this Intel Core i7-9750H macOS 15.7.9 machine, while other download/test jobs
 
 ## Current limitations and next work
 
-- Two source archives are still downloading; the proper chord, scale and technique coverage is incomplete. Update this report with verified counts and results before calling the benchmark complete.
+- All nine archives passed the published MD5 and ZIP CRC checks. The dedicated chord replay and scoring are still running; update this report with complete counts and results before calling the benchmark complete.
 - P3 music has been replayed in four capture perspectives and two modes (96 runs); overlapping-note output is an exploratory stress test, not a dedicated chord-recognition benchmark. See [music-excerpts.csv](music-excerpts.csv).
 - Offline replay excludes live capture permissions, sample dropouts/ring lock contention, Bluetooth and aggregate devices, output feedback, UI animation, device lifecycle, screen accessibility, and iOS; do not infer those are reliable from offline results. This machine has Command Line Tools rather than a full Xcode installation.
 - No per-frame physical ground truth exists here for exact cents during bends, vibrato, pitch drift or the actual acoustic end of a note. Higher-resolution labeled calibration recordings, repeated performances, real noise/background segments and live device tests are needed.
+- The multichannel audio callback grows `downmixScratch` on the audio thread if an input block exceeds 4,096 frames, despite the no-allocation comment. The app requests 2,048 frames, but hardware may deliver different sizes; this edge path needs a bounded, allocation-free design and a device test. The offline replay does not establish that it occurs in normal capture.
 - Swift 6 compilation emitted warnings around CoreAudio `CFString?` output pointers in `AudioInputDevice.swift`; this is a code-review target, not a demonstrated runtime failure.
+
+## Live UI update scope
+
+The chord-practice page formerly read the 10 Hz chroma/detection and 20 Hz tuner reading in the parent view; this could invalidate the whole page and recompute chord fingering when the bars changed. The live chord card and the reading observer now subscribe independently. The macOS tuner similarly confines live readings to its gauge/string panel, instead of making its settings form part of the same parent dependency. The metronome’s 30 Hz animation timeline is also paused while it is stopped. `swift build`, the release macOS app bundle build, and the 10,700-check suite pass after these changes. These are source-level reductions in update scope, not a measured frame-rate improvement: the available developer directory is Command Line Tools, and `xctrace` requires full Xcode. A live microphone, display frame pacing, GPU rendering, and Instruments SwiftUI body-update counts still need verification on the target machine.

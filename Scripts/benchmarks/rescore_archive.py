@@ -7,7 +7,9 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT/'data/Guitar-TECHS'
-p=argparse.ArgumentParser(); p.add_argument('archive', type=Path); a=p.parse_args()
+p=argparse.ArgumentParser(); p.add_argument('archive', type=Path)
+p.add_argument('--sources', nargs='+', choices=['directinput','micamp','ego','exo'])
+a=p.parse_args()
 with zipfile.ZipFile(a.archive) as z:
     midi={}
     for name in z.namelist():
@@ -15,6 +17,8 @@ with zipfile.ZipFile(a.archive) as z:
             key=Path(name).stem.split('_',1)[-1].lower()
             midi.setdefault(key,[]).append(name)
     frames=sorted((DATA/'results'/a.archive.stem).glob('*.csv'))
+    if a.sources:
+        frames = [path for path in frames if path.stem.split('_', 1)[0] in a.sources]
     for n,path in enumerate(frames,1):
         core=path.stem.rsplit('_',2)[0]
         key=core.split('_',1)[-1].lower()
