@@ -20,6 +20,7 @@ class ScoringChecks(unittest.TestCase):
             tempo=mido.MidiTrack(); tempo.append(mido.MetaMessage('set_tempo',tempo=500000,time=0)); tempo.append(mido.MetaMessage('set_tempo',tempo=1000000,time=480)); midi.tracks.append(tempo)
             for note in (60,64,67):
                 track=mido.MidiTrack(); track.append(mido.Message('note_on',note=note,velocity=100,time=0)); track.append(mido.Message('note_off',note=note,velocity=0,time=960)); midi.tracks.append(track)
+            quiet=mido.MidiTrack(); quiet.append(mido.Message('note_on',note=61,velocity=10,time=0)); quiet.append(mido.Message('note_off',note=61,velocity=0,time=960)); midi.tracks.append(quiet)
             mid=tmp/'a.mid'; midi.save(mid)
             archive=tmp/'a.zip'
             with zipfile.ZipFile(archive,'w') as z: z.write(mid,'midi/a.mid')
@@ -31,9 +32,9 @@ class ScoringChecks(unittest.TestCase):
                 w=csv.DictWriter(f,fieldnames=fields);w.writeheader()
                 for t in (0.15,0.2,0.5,1.3,1.35):
                     w.writerow(dict(time=t,raw_hz=261.625565,stable_hz=261.625565,held=0,target_midi=60,target_cents=1,chromatic_midi=60,chord_analyzed=1,chord_root=0,chord_quality='major',chord_confidence=0.8,chord_candidate_score=0.5 if t == 0.5 else 0.7))
-            def score(script):
+            def score(script, *options):
                 out=tmp/(script+'.json')
-                subprocess.run([sys.executable,str(ROOT/'Scripts/benchmarks'/script),str(archive),'midi/a.mid',str(frames),str(out)],stdout=subprocess.DEVNULL,check=True)
+                subprocess.run([sys.executable,str(ROOT/'Scripts/benchmarks'/script),str(archive),'midi/a.mid',str(frames),str(out),*options],stdout=subprocess.DEVNULL,check=True)
                 return json.loads(out.read_text())
             chord=score('score_chords.py')['counts']
             self.assertEqual(chord['eligible_frames'],3)
@@ -42,6 +43,11 @@ class ScoringChecks(unittest.TestCase):
             self.assertEqual(chord['score_available'],3)
             self.assertEqual(chord['at_least_0_6'],2)
             self.assertEqual(chord['at_least_0_6_exact'],2)
+            early=score('score_chords.py', '--max-after-start', '1.0')['counts']
+            self.assertEqual(early['eligible_frames'],2)
+            low_velocity=score('score_chords.py', '--min-velocity', '1')['counts']
+            self.assertEqual(low_velocity['eligible_frames'],3)
+            self.assertEqual(low_velocity['exact_pitch_class_set'],0)
             pitch=score('score_pitch.py')
             self.assertEqual(pitch['frame_totals']['frames'],0)
             self.assertEqual(pitch['excluded_frames_overlap'],3)

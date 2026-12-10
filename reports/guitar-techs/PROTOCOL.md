@@ -1,6 +1,6 @@
 # Guitar-TECHS reliability audit — protocol
 
-Status: **in progress**. Recorded results must not be read as a final or complete benchmark until the report lists all nine source archives, their checksum status, and evaluated/skipped members.
+Status: **offline dataset evaluation complete**. All nine archives passed the published MD5 and ZIP CRC checks. This does not cover live hardware, UI frame pacing or iOS.
 
 ## Data provenance and use
 
@@ -22,6 +22,7 @@ The dataset authors report up to 100 ms timing misalignment between recorded sig
 
 ```sh
 python3 Scripts/benchmarks/fetch-guitar-techs.py  # or fetch_ranges.py for large archives
+python3 Scripts/benchmarks/verify_archives.py
 python3 -m pip install --target data/Guitar-TECHS/_deps 'mido==1.3.3'
 swift build -c release --product GuitarTunerBenchmark
 python3 Scripts/benchmarks/run_single_notes.py
@@ -35,8 +36,10 @@ for player in P1 P2; do
   done
   python3 Scripts/benchmarks/run_archive.py "data/Guitar-TECHS/${player}_chords.zip" --presets standard chromatic
   python3 Scripts/benchmarks/rescore_archive.py "data/Guitar-TECHS/${player}_chords.zip"
+  python3 Scripts/benchmarks/rescore_chords_early.py "data/Guitar-TECHS/${player}_chords.zip"
 done
 python3 Scripts/benchmarks/locked_strings.py
+python3 Scripts/benchmarks/rescore_chords_early.py data/Guitar-TECHS/P2_chords.zip --sources directinput --min-velocity 1
 python3 Scripts/benchmarks/gate_sensitivity.py
 python3 Scripts/benchmarks/synthetic_stress.py
 python3 Scripts/benchmarks/bend_stress.py
@@ -46,6 +49,8 @@ python3 Scripts/benchmarks/summarize.py
 swift run GuitarTunerChecks
 ./Scripts/verify-audio-callbacks.sh
 ```
+
+The early chord sensitivity analysis restricts each retained MIDI note to 0.2–1.2 s after its onset; staggered note onsets can shorten the overlapping window. The additional P2 direct-input run lowers the velocity threshold from 20 to 1, which may include spurious MIDI notes, to show how this label-filtering choice changes the results.
 
 The synthetic scripts additionally require NumPy and SciPy. `run_archive.py` accepts `--sources directinput`, `micamp`, `ego`, or `exo` to shard non-overlapping work and supports the other archive categories when filenames pair unambiguously; it logs and fails on unmatched items rather than silently excluding them. `score_pitch.py` supports `--max-after-start 1.2` for onset-window sensitivity and `--midi-offset-seconds` for alignment sensitivity. Raw replay tables and per-event records are in the ignored data directory; checked-in summaries are derived outputs. When reproducing after modifying a replay binary, remove or relocate prior generated results first: `run_archive.py` and `run_single_notes.py` currently skip already existing output pairs. Never delete original archives when refreshing results.
 

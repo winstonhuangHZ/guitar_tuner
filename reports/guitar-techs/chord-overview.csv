@@ -1,0 +1,9 @@
+archive,source,mode,preset,recordings,eligible_frames,candidate,exact_pitch_class_set,score_available,at_least_0_6,at_least_0_6_exact,confident,confident_exact
+P1_chords,directinput,pickup,standard,28,9559,8513,3485,8513,8410,3473,4314,2327
+P1_chords,ego,microphone,standard,28,9559,7936,2684,7936,7360,2574,2656,1292
+P1_chords,exo,microphone,standard,28,9559,8458,2673,8458,6944,2362,1990,992
+P1_chords,micamp,microphone,standard,28,9559,8937,4123,8937,8798,4110,4497,2837
+P2_chords,directinput,pickup,standard,28,9540,4673,1251,4673,4366,1211,1962,635
+P2_chords,ego,microphone,standard,28,9540,6652,1520,6652,5475,1470,2052,737
+P2_chords,exo,microphone,standard,28,9540,8001,1781,8001,5879,1724,2260,864
+P2_chords,micamp,microphone,standard,28,9540,6353,2350,6353,6021,2315,2825,1375

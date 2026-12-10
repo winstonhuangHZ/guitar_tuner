@@ -21,9 +21,12 @@ QUALITIES = {
     'minorSeventh':[0,3,7,10], 'halfDiminished':[0,3,6,10], 'addNine':[0,4,7,14],
     'minorMajorSeventh':[0,3,7,11], 'ninth':[0,4,7,10,14]
 }
-p=argparse.ArgumentParser(); p.add_argument('zip'); p.add_argument('midi'); p.add_argument('frames'); p.add_argument('output'); a=p.parse_args()
+p=argparse.ArgumentParser(); p.add_argument('zip'); p.add_argument('midi'); p.add_argument('frames'); p.add_argument('output')
+p.add_argument('--max-after-start', type=float, default=None)
+p.add_argument('--min-velocity', type=int, default=20)
+a=p.parse_args()
 with zipfile.ZipFile(a.zip) as z: all_events, meta = extract_notes(z.read(a.midi))
-events=[x for x in all_events if x['end']-x['start'] >= 0.3 and x['velocity'] >= 20]
+events=[x for x in all_events if x['end']-x['start'] >= 0.3 and x['velocity'] >= a.min_velocity]
 cursor=0; active_indices=set(); expiry=[]
 counts=Counter(); by_expected={}; examples=[]
 with open(a.frames,newline='') as f:
@@ -32,6 +35,8 @@ with open(a.frames,newline='') as f:
         t=float(row['time'])
         while cursor < len(events) and events[cursor]['start'] + 0.2 <= t:
             end=events[cursor]['end']-0.2
+            if a.max_after_start is not None:
+                end=min(end,events[cursor]['start']+a.max_after_start)
             if end >= t:
                 active_indices.add(cursor); heapq.heappush(expiry,(end,cursor))
             cursor+=1
@@ -64,6 +69,6 @@ with open(a.frames,newline='') as f:
             counts['confident']+=1; counts['confident_exact']+=int(correct)
         if not correct and len(examples)<30:
             examples.append({'time':t,'expected':sorted(expected),'root':root,'quality':quality,'predicted':sorted(predicted),'confidence':float(row['chord_confidence'])})
-out={'midi_metadata':meta,'events_total':len(all_events),'eligible_events':len(events),'counts':dict(counts),'by_pitch_set':{k:dict(v) for k,v in by_expected.items()},'failure_examples':examples}
+out={'max_after_start':a.max_after_start,'min_velocity':a.min_velocity,'midi_metadata':meta,'events_total':len(all_events),'eligible_events':len(events),'counts':dict(counts),'by_pitch_set':{k:dict(v) for k,v in by_expected.items()},'failure_examples':examples}
 Path(a.output).write_text(json.dumps(out,indent=2)+'\n')
 print(json.dumps(out['counts']))

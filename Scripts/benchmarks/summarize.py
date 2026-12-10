@@ -29,7 +29,7 @@ for path in sorted((DATA/'results/single_notes').glob('*.json')):
         'chord_frames':x['chord_frames'],'chord_candidates':x['chord_detected'],'chord_confident_candidates':x['chord_confident']})
 if rows:
     with (OUT/'single-notes.csv').open('w',newline='') as f:
-        w=csv.DictWriter(f,fieldnames=rows[0].keys());w.writeheader();w.writerows(rows)
+        w=csv.DictWriter(f,fieldnames=rows[0].keys(),lineterminator='\n');w.writeheader();w.writerows(rows)
 
 synthetic=DATA/'synthetic_stress.csv'
 if synthetic.exists():
@@ -41,7 +41,7 @@ if synthetic.exists():
             for field in ('frames','detected','within_50c','octave_errors'):g[field]+=int(row[field])
     with (OUT/'synthetic-summary.csv').open('w',newline='') as f:
         fields=['mode','snr_db','sample_rate','cases','errors','frames','detected','within_50c','octave_errors','correct_rate','detected_precision']
-        w=csv.DictWriter(f,fieldnames=fields);w.writeheader()
+        w=csv.DictWriter(f,fieldnames=fields,lineterminator='\n');w.writeheader()
         for (mode,snr,rate),g in sorted(groups.items()):
             w.writerow({'mode':mode,'snr_db':snr,'sample_rate':rate,**g,'correct_rate':ratio(g['within_50c'],g['frames']),'detected_precision':ratio(g['within_50c'],g['detected'])})
 
@@ -52,7 +52,7 @@ for path in sorted((DATA/'results/gate_sensitivity').glob('*.early.json')):
     rows.append({'player':player,'source':source,'gate':gate.removeprefix('gate'),'frames':x['frames'],'raw_detected':x['raw_detected'],'raw_correct':x['raw_correct'],'raw_correct_rate':ratio(x['raw_correct'],x['frames']),'raw_precision':ratio(x['raw_correct'],x['raw_detected'])})
 if rows:
     with (OUT/'gate-sensitivity.csv').open('w',newline='') as f:
-        w=csv.DictWriter(f,fieldnames=rows[0].keys());w.writeheader();w.writerows(rows)
+        w=csv.DictWriter(f,fieldnames=rows[0].keys(),lineterminator='\n');w.writeheader();w.writerows(rows)
 print('Summaries written to', OUT)
 
 # Music excerpt results: frame totals are descriptive, not independent samples.
@@ -69,7 +69,7 @@ for path in sorted((DATA/'results/P3_music').glob('*.csv')):
     rows.append({'source':source,'excerpt':excerpt,'mode':mode,'preset':preset,'eligible_notes':pitch['eligible_events'],'notes_with_frames':pitch['events_with_frames'],'single_note_frames':x['frames'],'raw_detected':x['raw_detected'],'raw_correct':x['raw_correct'],'held':x['held'],'polyphonic_frames':c.get('eligible_frames',0),'chord_candidate':c.get('candidate',0),'chord_exact_set':c.get('exact_pitch_class_set',0),'chord_confident':c.get('confident',0),'chord_confident_exact':c.get('confident_exact',0)})
 if rows:
     with (OUT/'music-excerpts.csv').open('w',newline='') as f:
-        w=csv.DictWriter(f,fieldnames=rows[0].keys()); w.writeheader(); w.writerows(rows)
+        w=csv.DictWriter(f,fieldnames=rows[0].keys(),lineterminator='\n'); w.writeheader(); w.writerows(rows)
 
 # Archive-specific recording summaries. Do not interpret MIDI note labels as
 # cent-accurate ground truth for bends or natural/pinch harmonics.
@@ -89,10 +89,12 @@ for directory in sorted((DATA/'results').glob('P[12]_*')):
             'events_total':pitch['events_total'],'eligible_events':pitch['eligible_events'],'events_with_frames':pitch['events_with_frames'],
             'single_note_frames':x.get('frames',0),'raw_detected':x.get('raw_detected',0),'raw_correct':x.get('raw_correct',0),'held':x.get('held',0),
             'chord_frames':c.get('eligible_frames',0),'chord_candidate':c.get('candidate',0),'chord_exact_set':c.get('exact_pitch_class_set',0),
+            'chord_score_available':c.get('score_available',''),'chord_score_at_least_0_6':c.get('at_least_0_6',0) if 'score_available' in c else '',
+            'chord_score_at_least_0_6_exact':c.get('at_least_0_6_exact',0) if 'score_available' in c else '',
             'chord_confident':c.get('confident',0),'chord_confident_exact':c.get('confident_exact',0)})
 if rows:
     with (OUT/'archive-summary.csv').open('w',newline='') as f:
-        w=csv.DictWriter(f,fieldnames=rows[0].keys()); w.writeheader(); w.writerows(rows)
+        w=csv.DictWriter(f,fieldnames=rows[0].keys(),lineterminator='\n'); w.writeheader(); w.writerows(rows)
 
 noise=DATA/'noise_synthetic.csv'
 if noise.exists():
@@ -104,7 +106,7 @@ if noise.exists():
             for field in ('frames','raw_pitch_frames','held_frames','chord_candidates','confident_chords'): g[field]+=int(row[field])
     with (OUT/'noise-summary.csv').open('w',newline='') as f:
         fields=['mode','noise','input_rms_dbfs','gate','cases','errors','frames','raw_pitch_frames','held_frames','chord_candidates','confident_chords']
-        w=csv.DictWriter(f,fieldnames=fields);w.writeheader()
+        w=csv.DictWriter(f,fieldnames=fields,lineterminator='\n');w.writeheader()
         for (mode,kind,db,gate),g in sorted(groups.items()): w.writerow({'mode':mode,'noise':kind,'input_rms_dbfs':db,'gate':gate,**g})
 
 bend=DATA/'bend_synthetic.csv'
@@ -117,7 +119,7 @@ if bend.exists():
             for field in ('locked','reached','completed'): g[field]+=int(row[field])
     with (OUT/'bend-summary.csv').open('w',newline='') as f:
         fields=['mode','trajectory','snr_db','cases','errors','locked','reached','completed']
-        w=csv.DictWriter(f,fieldnames=fields);w.writeheader()
+        w=csv.DictWriter(f,fieldnames=fields,lineterminator='\n');w.writeheader()
         for (mode,trajectory,snr),g in sorted(groups.items()): w.writerow({'mode':mode,'trajectory':trajectory,'snr_db':snr,**g})
 
 rows=[]
@@ -131,7 +133,7 @@ for path in sorted((DATA/'results/alignment_sensitivity').glob('*.json')):
     rows.append({'player':player,'source':source,'mode':mode,'preset':preset,'midi_shift_seconds':offset,'frames':x['frames'],'raw_detected':x['raw_detected'],'raw_correct':x['raw_correct'],'raw_correct_rate':ratio(x['raw_correct'],x['frames'])})
 if rows:
     with (OUT/'alignment-sensitivity.csv').open('w',newline='') as f:
-        w=csv.DictWriter(f,fieldnames=rows[0].keys());w.writeheader();w.writerows(rows)
+        w=csv.DictWriter(f,fieldnames=rows[0].keys(),lineterminator='\n');w.writeheader();w.writerows(rows)
 
 # Locked-string tests each score a single open-note event on its labeled track.
 rows=[]
@@ -167,3 +169,38 @@ for path in sorted((DATA/'results/candidate_policy').glob('*.csv')):
 if rows:
     with (OUT/'processing-time.csv').open('w',newline='') as f:
         w=csv.DictWriter(f,fieldnames=rows[0].keys(),lineterminator='\n');w.writeheader();w.writerows(rows)
+
+# Chord attack window and velocity-threshold sensitivity; absence means not run.
+rows=[]
+for directory in sorted((DATA/'results').glob('P[12]_chords')):
+    for path in sorted(directory.glob('*.early*.chords.json')):
+        stem=path.name.split('.early', 1)[0]
+        prefix,mode,preset=stem.rsplit('_',2)
+        source,content=prefix.split('_',1)
+        result=json.loads(path.read_text()); counts=result['counts']
+        rows.append({'archive':directory.name,'source':source,'content':content,'mode':mode,'preset':preset,
+                     'max_after_start':result.get('max_after_start',1.2),
+                     'min_velocity':result.get('min_velocity',20),
+                     'eligible_frames':counts.get('eligible_frames',0),'candidate':counts.get('candidate',0),
+                     'exact_pitch_class_set':counts.get('exact_pitch_class_set',0),
+                     'score_available':counts.get('score_available',0),'at_least_0_6':counts.get('at_least_0_6',0),
+                     'at_least_0_6_exact':counts.get('at_least_0_6_exact',0),
+                     'confident':counts.get('confident',0),'confident_exact':counts.get('confident_exact',0)})
+if rows:
+    with (OUT/'chord-early.csv').open('w',newline='') as f:
+        w=csv.DictWriter(f,fieldnames=rows[0].keys(),lineterminator='\n');w.writeheader();w.writerows(rows)
+
+# Pool frames within each player/source; never treat the four sources as independent players.
+groups=defaultdict(lambda:defaultdict(int))
+for row in rows:
+    if row['min_velocity'] != 20: continue
+    g=groups[(row['archive'],row['source'],row['mode'],row['preset'])]
+    g['recordings']+=1
+    for key in ('eligible_frames','candidate','exact_pitch_class_set','score_available','at_least_0_6','at_least_0_6_exact','confident','confident_exact'):
+        g[key]+=row[key]
+if groups:
+    with (OUT/'chord-overview.csv').open('w',newline='') as f:
+        fields=['archive','source','mode','preset','recordings','eligible_frames','candidate','exact_pitch_class_set','score_available','at_least_0_6','at_least_0_6_exact','confident','confident_exact']
+        w=csv.DictWriter(f,fieldnames=fields,lineterminator='\n');w.writeheader()
+        for (archive,source,mode,preset),counts in sorted(groups.items()):
+            w.writerow({'archive':archive,'source':source,'mode':mode,'preset':preset,**counts})

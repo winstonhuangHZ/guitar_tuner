@@ -1,6 +1,6 @@
 # Guitar-TECHS reliability audit — working findings
 
-**Status: incomplete; all nine archives were downloaded and verified, but chord evaluation remains in progress.** See [PROTOCOL.md](PROTOCOL.md) for scope, attribution, exact definitions, commands and limitations. This is an audit of the software at repository baseline `b6c6344`, plus the oversized-buffer and bass-weight bounds fixes made during this audit. It is not a certification or a representative population study.
+**Status: offline dataset evaluation complete; live hardware and UI profiling remain outside its coverage.** See [PROTOCOL.md](PROTOCOL.md) for scope, attribution, exact definitions, commands and limitations. This is an audit of the software at repository baseline `b6c6344`, plus the oversized-buffer and bass-weight bounds fixes made during this audit. It is not a certification or a representative population study.
 
 ## Integrity and existing checks
 
@@ -62,7 +62,7 @@ The dataset provider notes that channels can differ by up to 100 ms. Re-scoring 
 
 ## Single-note chord false candidates
 
-For P1 front-mic recording in microphone/standard mode, the analyzer produced a chord candidate on 2,054 / 3,983 evaluated single-note frames (51.6%), but only 7 / 3,983 candidates had confidence at least 0.5. This is a **candidate rate**, not a measured rate of confident false alarms: musical tails, room sounds, timing and incomplete annotations may contribute. A focused rerun recorded each candidate's internal template score: 2,028 of P1's 2,054 candidates and 3,068 of P2's 3,114 candidates on their front-mic single-note frames scored below the configured 0.6 minimum. `ChordDetector.detect` nevertheless returns candidates when its best score is below `minimumScore`, despite the property's documented contract that nothing should be reported; the chord UI then displays `best` even with 0% confidence. This is a confirmed contract/UI-behavior issue, independent of whether every MIDI frame is acoustically monophonic. The dedicated chord recordings are still needed to quantify the trade-off before changing the threshold behavior.
+For P1 front-mic recording in microphone/standard mode, the analyzer produced a chord candidate on 2,054 / 3,983 evaluated single-note frames (51.6%), but only 7 of the 3,983 frames had a candidate with confidence at least 0.5. This is a **candidate rate**, not a measured rate of confident false alarms: musical tails, room sounds, timing and incomplete annotations may contribute. A focused rerun recorded each candidate's internal template score: 2,028 of P1's 2,054 candidates and 3,068 of P2's 3,114 candidates on their front-mic single-note frames scored below the configured 0.6 minimum. `ChordDetector.detect` nevertheless returns candidates when its best score is below `minimumScore`, despite the property's documented contract that nothing should be reported; the chord UI then displays `best` even with 0% confidence. This is a confirmed contract/UI-behavior issue, independent of whether every MIDI frame is acoustically monophonic. The dedicated chord recordings below quantify part of the resulting trade-off.
 
 ## Controlled synthetic stress
 
@@ -80,7 +80,7 @@ On this Intel Core i7-9750H macOS 15.7.9 machine, while other download/test jobs
 
 ## Current limitations and next work
 
-- All nine archives passed the published MD5 and ZIP CRC checks. The dedicated chord replay and scoring are still running; update this report with complete counts and results before calling the benchmark complete.
+- All nine archives passed the published MD5 and ZIP CRC checks. All matched chord recordings were replayed and scored; see the dedicated chord results below.
 - P3 music has been replayed in four capture perspectives and two modes (96 runs); overlapping-note output is an exploratory stress test, not a dedicated chord-recognition benchmark. See [music-excerpts.csv](music-excerpts.csv).
 - Offline replay excludes live capture permissions, sample dropouts/ring lock contention, Bluetooth and aggregate devices, output feedback, UI animation, device lifecycle, screen accessibility, and iOS; do not infer those are reliable from offline results. This machine has Command Line Tools rather than a full Xcode installation.
 - No per-frame physical ground truth exists here for exact cents during bends, vibrato, pitch drift or the actual acoustic end of a note. Higher-resolution labeled calibration recordings, repeated performances, real noise/background segments and live device tests are needed.
@@ -90,3 +90,13 @@ On this Intel Core i7-9750H macOS 15.7.9 machine, while other download/test jobs
 ## Live UI update scope
 
 The chord-practice page formerly read the 10 Hz chroma/detection and 20 Hz tuner reading in the parent view; this could invalidate the whole page and recompute chord fingering when the bars changed. The live chord card and the reading observer now subscribe independently. The macOS tuner similarly confines live readings to its gauge/string panel, instead of making its settings form part of the same parent dependency. The metronome’s 30 Hz animation timeline is also paused while it is stopped. `swift build`, the release macOS app bundle build, and the 10,700-check suite pass after these changes. These are source-level reductions in update scope, not a measured frame-rate improvement: the available developer directory is Command Line Tools, and `xctrace` requires full Xcode. A live microphone, display frame pacing, GPU rendering, and Instruments SwiftUI body-update counts still need verification on the target machine.
+
+## Dedicated chord recordings
+
+Both chord archives contain 28 MIDI files and 112 matched audio files each (four source channels), with no duplicate output names or unmatched recordings. All 224 audio files were replayed under both input modes and both tuning profiles (896 replays); all 896 full-window chord score files and 224 appropriate-input-mode early-window score files were present and parsed successfully. [archive-summary.csv](archive-summary.csv) contains the complete per-file configurations; [chord-early.csv](chord-early.csv) and [chord-overview.csv](chord-overview.csv) provide the 0.2–1.2 s sensitivity view. These counts are correlated frames, not independent playing attempts.
+
+In the early window, a best candidate whose pitch-class set exactly equaled the retained MIDI set appeared in 3,485/9,559 (36.5%) eligible P1 direct-input frames and 1,251/9,540 (13.1%) eligible P2 direct-input frames, using pickup mode. For microphone sources the corresponding P1 rates were 43.1% amplifier, 28.1% head-mounted and 28.0% front; P2 rates were 24.6%, 15.9% and 18.7%. These include frames with no candidate in the denominator. Retained MIDI classes can be incomplete because of per-note onset/offset margins and velocity filtering; a match does not prove the root, inversion or perceived chord name. This is evidence for further investigation of chord matching, not an event-level success rate or a general estimate across guitars.
+
+P2 direct input rescored with minimum MIDI velocity 1 rather than 20 produced 1,361 exact matches among 9,745 early-window frames rather than 1,251/9,540; lower-velocity events can also include spurious annotations. The comparison changes both labels and denominator and is not a claim that either threshold is ground truth.
+
+The documented 0.6 candidate-score cutoff presents a real trade-off. In P1 front-microphone early frames it would reduce candidates from 8,458 to 6,944, but would also reduce exact-set matches from 2,673 to 2,362. Single-note and noise controls show why blindly displaying a zero-confidence candidate can mislead; the chord data show why silently rejecting every low-scoring candidate also loses matches. We retained detector behavior rather than selecting an unvalidated threshold from the test data.
