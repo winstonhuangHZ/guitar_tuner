@@ -56,11 +56,12 @@ public struct AppView: View {
                 } label: {
                     Image(systemName: "gearshape")
                         .font(.system(size: 15, weight: .medium))
-                        .padding(7)
+                        .frame(width: 44, height: 44)
                         .background(TunerTheme.surface, in: Circle())
                         .overlay(Circle().strokeBorder(TunerTheme.hairline, lineWidth: 1))
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Settings")
             }
             .padding(.horizontal, 20)
             .padding(.top, 12)
@@ -78,6 +79,7 @@ public struct AppView: View {
                 PracticeProgressView(controller: controller)
             }
         }
+        .tint(TunerTheme.accent)
         .sheet(isPresented: $showsSettings) {
             SettingsView(controller: controller)
                 .preferredColorScheme(.light)

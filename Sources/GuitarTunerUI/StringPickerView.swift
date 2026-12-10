@@ -98,6 +98,8 @@ public struct StringPickerView: View {
             .foregroundStyle(isSelected ? TunerTheme.onAccent : Color.primary)
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("\(title), \(subtitle)")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .animation(.easeOut(duration: 0.15), value: isSelected)
     }
 }

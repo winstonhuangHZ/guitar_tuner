@@ -1,34 +1,30 @@
 import GuitarTunerKit
 import SwiftUI
 
-/// Light palette.
-///
-/// A tuner gets used on a music stand in daylight, so the page is white and every accent
-/// is a saturated colour that stays legible on it. Views never hard-code `Color.white`
-/// for chrome — they use the semantic tokens below, which keeps a future dark appearance
-/// a one-file change.
+/// A warm, high-contrast palette inspired by an instrument workbench.
+/// The app currently uses a light appearance across its shared interfaces.
 public enum TunerTheme {
     // MARK: Accents
 
     /// Too low.
-    public static let flat = Color(red: 0.11, green: 0.44, blue: 0.90)
+    public static let flat = Color(red: 0.20, green: 0.38, blue: 0.57)
     /// Too high.
-    public static let sharp = Color(red: 0.87, green: 0.34, blue: 0.05)
+    public static let sharp = Color(red: 0.68, green: 0.31, blue: 0.15)
     /// In tune.
-    public static let inTune = Color(red: 0.04, green: 0.60, blue: 0.34)
+    public static let inTune = Color(red: 0.16, green: 0.44, blue: 0.32)
     /// No signal.
     public static let idle = Color(white: 0.62)
-    public static let accent = Color(red: 0.09, green: 0.44, blue: 0.90)
+    public static let accent = Color(red: 0.55, green: 0.29, blue: 0.16)
 
     // MARK: Surfaces
 
     /// Page background: white with the faintest grey so white cards still read as cards.
-    public static let canvas = Color(red: 0.972, green: 0.975, blue: 0.980)
+    public static let canvas = Color(red: 0.965, green: 0.957, blue: 0.938)
     public static let surface = Color.white
     /// Unfilled meter / gauge track.
     public static let track = Color.black.opacity(0.07)
     /// Card and control outlines.
-    public static let hairline = Color.black.opacity(0.10)
+    public static let hairline = Color.black.opacity(0.08)
     /// Inset areas (spectrum, history, chips).
     public static let subtleFill = Color.black.opacity(0.035)
     /// Text on top of `accent`.
@@ -78,14 +74,14 @@ public extension View {
         self
             .padding(padding)
             .background(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .fill(TunerTheme.surface)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
                     .strokeBorder(TunerTheme.hairline, lineWidth: 1)
             )
-            .shadow(color: Color.black.opacity(0.05), radius: 12, x: 0, y: 6)
+
     }
 
     func tunerSectionTitle() -> some View {

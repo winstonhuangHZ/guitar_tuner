@@ -4,6 +4,7 @@ import SwiftUI
 /// The tuning dial: an arc scale from -50 to +50 cents, an in-tune window, and a needle
 /// that animates towards the measured deviation.
 public struct TunerGaugeView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     public var reading: TunerReading
     public var target: PitchTarget?
     public var toleranceCents: Double
@@ -135,7 +136,7 @@ public struct TunerGaugeView: View {
         }
         .frame(width: radius * 2, height: radius * 2)
         .rotationEffect(.degrees(needleAngle))
-        .animation(.interpolatingSpring(stiffness: 120, damping: 14), value: needleAngle)
+        .animation(reduceMotion ? nil : .interpolatingSpring(stiffness: 120, damping: 14), value: needleAngle)
         // A held reading (the string has stopped but the hold has not expired yet) is drawn
         // slightly dimmer so it is clear the dial is not measuring right now.
         .opacity(needleOpacity)
@@ -183,7 +184,14 @@ public struct TunerGaugeView: View {
     }
 
     private var targetLabel: String {
-        if reading.isInTune, reading.isSignalPresent { return "in tune" }
+        if reading.isSignalPresent {
+            switch reading.direction {
+            case .flat: return "Tune up"
+            case .sharp: return "Tune down"
+            case .inTune: return "In tune"
+            case .idle: break
+            }
+        }
         if let target { return target.detailedLabel }
         return "—"
     }

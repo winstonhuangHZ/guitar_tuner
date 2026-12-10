@@ -39,16 +39,6 @@ public struct TunerView: View {
                         .tunerCard()
                     }
                     primaryButton
-                    LevelMeterView(
-                        level: controller.reading.level,
-                        rms: controller.reading.rms,
-                        gate: controller.reading.gate,
-                        clarity: controller.reading.clarity,
-                        isSignalPresent: controller.reading.isSignalPresent
-                    )
-                    .tunerCard()
-                    spectrumCard
-                    historyCard
                     StringPickerView(
                         preset: controller.preset,
                         selection: controller.stringSelection,
@@ -59,6 +49,23 @@ public struct TunerView: View {
                     .tunerCard()
                     TunerControlsView(controller: controller)
                         .tunerCard()
+                    DisclosureGroup("Signal details") {
+                        VStack(spacing: 16) {
+                            LevelMeterView(
+                                level: controller.reading.level,
+                                rms: controller.reading.rms,
+                                gate: controller.reading.gate,
+                                clarity: controller.reading.clarity,
+                                isSignalPresent: controller.reading.isSignalPresent
+                            )
+                            .tunerCard()
+                            spectrumCard
+                            historyCard
+                        }
+                        .padding(.top, 12)
+                    }
+                    .font(.subheadline.weight(.medium))
+                    .padding(.vertical, 8)
                     footer
                 }
                 .padding(20)
@@ -95,7 +102,7 @@ public struct TunerView: View {
     private var header: some View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Guitar Toolkit")
+                Text("Tuner")
                     .font(.system(.title2, design: .rounded).weight(.semibold))
                 HStack(spacing: 6) {
                     Text("\(controller.inputMode.displayName) mode")
@@ -154,7 +161,7 @@ public struct TunerView: View {
         )
         .padding(.horizontal, 10)
         .padding(.vertical, 14)
-        .frame(maxWidth: 380)
+        .frame(maxWidth: 340)
         .frame(maxWidth: .infinity)
         .background(
             RadialGradient(
