@@ -9,6 +9,13 @@ struct FretboardView: View {
     @State private var showDegrees = false
     @State private var selected: String?
     private let frets = 0...24
+
+    // Consecutive equal-tempered fret spaces shrink by the twelfth root of two.
+    // The scale is enlarged so the highest frets remain practical touch targets.
+    private func fretWidth(_ fret: Int) -> CGFloat {
+        guard fret > 0 else { return 44 }
+        return 160 * pow(2.0, -CGFloat(fret - 1) / 12.0)
+    }
     private var strings: [InstrumentString] { controller.preset.strings(capoFret: controller.capoFret).reversed() }
 
     var body: some View {
@@ -47,6 +54,8 @@ struct FretboardView: View {
                                 Text("Frets are relative to the capo; notes show sounding pitch.")
                                     .font(.caption).foregroundStyle(.secondary)
                             }
+                            Text("Scroll to explore all 24 frets")
+                                .font(.caption).foregroundStyle(.secondary)
                             ScrollView(.horizontal) { board }
                             HStack(spacing: 14) {
                                 Label("Root", systemImage: "circle.fill").foregroundStyle(Color.black.opacity(0.85))
@@ -73,7 +82,7 @@ struct FretboardView: View {
             HStack(spacing: 0) {
                 Text("").frame(width: 38)
                 ForEach(Array(frets), id: \.self) { fret in
-                    Text("\(fret)").font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 44, height: 28)
+                    Text("\(fret)").font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: fretWidth(fret), height: 28)
                 }
             }
             ForEach(Array(strings.enumerated()), id: \.offset) { index, string in
@@ -112,11 +121,11 @@ struct FretboardView: View {
                                         .frame(width: 32, height: 32)
                                         .background(interval == 0 ? Color.black.opacity(0.88) : Color(white: 0.90), in: Circle())
                                         .overlay(Circle().strokeBorder(interval == 0 ? Color.clear : Color.black.opacity(0.22), lineWidth: 1))
-                                        .frame(width: 44, height: 44)
+                                        .frame(width: fretWidth(fret), height: 44)
                                 }.buttonStyle(.plain)
                                     .accessibilityLabel("String \(index + 1), fret \(fret), \(note.description()), degree \(GuitarScale.degree(interval))")
                             }
-                        }.frame(width: 44, height: 44)
+                        }.frame(width: fretWidth(fret), height: 44)
                     }
                 }
             }
