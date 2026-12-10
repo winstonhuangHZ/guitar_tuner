@@ -5,6 +5,7 @@ import SwiftUI
 public struct SettingsView: View {
     @Bindable public var controller: TunerController
     @Environment(\.dismiss) private var dismiss
+    @State private var settingsSection = 0
 
     public init(controller: TunerController) {
         self.controller = controller
@@ -13,6 +14,25 @@ public struct SettingsView: View {
     public var body: some View {
         ZStack {
             TunerTheme.background
+            #if os(macOS)
+            VStack(alignment: .leading, spacing: 16) {
+                header
+                Picker("Settings section", selection: $settingsSection) {
+                    Text("Input").tag(0)
+                    Text("Tuning").tag(1)
+                    Text("History").tag(2)
+                    Text("About").tag(3)
+                }.pickerStyle(.segmented).labelsHidden()
+                Group {
+                    switch settingsSection {
+                    case 0: inputCard
+                    case 1: HStack(alignment: .top, spacing: 16) { capoCard.frame(maxWidth: .infinity); tuningCard.frame(maxWidth: .infinity) }
+                    case 2: historyCard
+                    default: aboutCard
+                    }
+                }.frame(maxHeight: .infinity, alignment: .top)
+            }.padding(20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            #else
             ScrollView {
                 VStack(spacing: 16) {
                     header
@@ -26,9 +46,10 @@ public struct SettingsView: View {
                 .frame(maxWidth: 620)
                 .frame(maxWidth: .infinity)
             }
+            #endif
         }
         #if os(macOS)
-        .frame(minWidth: 420, minHeight: 560)
+        .frame(minWidth: 720, minHeight: 520)
         #endif
     }
 

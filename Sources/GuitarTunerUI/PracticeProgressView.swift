@@ -5,6 +5,7 @@ import SwiftUI
 /// string.
 public struct PracticeProgressView: View {
     @Bindable public var controller: TunerController
+    @State private var showsHistory = false
 
     public init(controller: TunerController) {
         self.controller = controller
@@ -13,6 +14,19 @@ public struct PracticeProgressView: View {
     public var body: some View {
         ZStack {
             TunerTheme.background
+            #if os(macOS)
+            VStack(spacing: 16) {
+                header
+                HStack(alignment: .top, spacing: 16) {
+                    progressionCard.frame(maxWidth: .infinity)
+                    VStack(alignment: .leading, spacing: 12) {
+                        Picker("Details", selection: $showsHistory) { Text("This run").tag(false); Text("Tuning history").tag(true) }
+                            .pickerStyle(.segmented).labelsHidden()
+                        if showsHistory { ScrollView { historyCard } } else { scoreCard }
+                    }.frame(maxWidth: .infinity)
+                }.frame(maxHeight: .infinity, alignment: .top)
+            }.padding(20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            #else
             ScrollView {
                 VStack(spacing: 16) {
                     header
@@ -24,6 +38,7 @@ public struct PracticeProgressView: View {
                 .frame(maxWidth: 640)
                 .frame(maxWidth: .infinity)
             }
+            #endif
         }
         .task {
             if !controller.isRunning {

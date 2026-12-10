@@ -165,9 +165,9 @@ final class AnalysisPipeline: @unchecked Sendable {
         let reading = evaluator.evaluate(stabilized, selection: selection, timestamp: now)
         onReading?(reading)
 
-        // The spectrum is a display element: 10 Hz is plenty and keeps the FFT cost
+        // The spectrum is a display element: 5 Hz reduces FFT and redraw cost
         // well below the detector's.
-        if let onSpectrum, frameIndex % 2 == 0 {
+        if let onSpectrum, frameIndex % 4 == 0 {
             onSpectrum(spectrumAnalyzer.analyze(samples: frame, sampleRate: sampleRate))
         }
         if let onChroma, frameIndex % 2 == 1 {

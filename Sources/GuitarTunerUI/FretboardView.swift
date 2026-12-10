@@ -26,6 +26,9 @@ struct FretboardView: View {
     var body: some View {
         ZStack {
             TunerTheme.background
+            #if os(macOS)
+            macLayout
+            #else
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     Text("Fretboard").font(.title2.weight(.semibold))
@@ -81,12 +84,54 @@ struct FretboardView: View {
                     }
                 }.padding(20).frame(maxWidth: 800).frame(maxWidth: .infinity)
             }
+            #endif
         }
         .onChange(of: root) { _, _ in selected = nil }
         .onChange(of: scale) { _, _ in selected = nil }
         .onChange(of: controller.capoFret) { _, _ in selected = nil }
         .onChange(of: controller.preset.id) { _, _ in selected = nil }
     }
+
+    #if os(macOS)
+    private var macLayout: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Fretboard").font(.title2.weight(.semibold))
+                Text("\(controller.preset.name) · \(controller.capoFret == 0 ? "No capo" : "Capo \(controller.capoFret)")")
+                    .font(.caption).foregroundStyle(.secondary)
+                Spacer()
+            }
+            HStack(spacing: 12) {
+                Picker("Root", selection: $root) { ForEach(NoteName.allCases, id: \.self) { Text($0.sharpName).tag($0) } }.frame(maxWidth: 150)
+                Picker("Scale", selection: $scale) { ForEach(GuitarScale.allCases) { Text($0.rawValue).tag($0) } }.frame(maxWidth: 280)
+                Spacer()
+                Picker("Labels", selection: $showDegrees) { Text("Notes").tag(false); Text("Degrees").tag(true) }.pickerStyle(.segmented).labelsHidden().frame(width: 150)
+            }
+            if strings.isEmpty {
+                Text("Choose a tuning with strings on the Tuner page to see the fretboard.").foregroundStyle(.secondary)
+            } else {
+                HStack {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("\(root.sharpName) \(scale.rawValue)").font(.headline)
+                        Text(scale.intervals.compactMap { NoteName(rawValue: (root.rawValue + $0) % 12)?.sharpName }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Picker("Fret range", selection: $upperFrets) { Text("0–12").tag(false); Text("13–24").tag(true) }.pickerStyle(.segmented).labelsHidden().frame(width: 150)
+                }
+                ScrollView(.horizontal) { board }.frame(maxWidth: .infinity, alignment: .center)
+                HStack {
+                    Label("Root", systemImage: "circle.fill").foregroundStyle(rootColor)
+                    Label("Scale tone", systemImage: "circle.fill").foregroundStyle(Color(white: 0.50))
+                    Spacer()
+                    Text(selected ?? "Select a note to hear it").foregroundStyle(.secondary)
+                }.font(.caption)
+                if controller.capoFret > 0 { Text("Frets relative to capo; notes show sounding pitch.").font(.caption).foregroundStyle(.secondary) }
+                if let message = controller.status.message { Text(message).font(.caption).foregroundStyle(TunerTheme.sharp) }
+            }
+            Spacer(minLength: 0)
+        }.padding(20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+    #endif
 
     private var board: some View {
         VStack(spacing: 0) {

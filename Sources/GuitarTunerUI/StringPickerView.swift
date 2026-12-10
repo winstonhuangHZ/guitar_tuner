@@ -37,28 +37,26 @@ public struct StringPickerView: View {
                     .foregroundStyle(.secondary)
             }
 
+            #if os(macOS)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 78), spacing: 8)], alignment: .leading, spacing: 8) {
+                chips
+            }
+            #else
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    chip(
-                        title: "Auto",
-                        subtitle: preset.isChromatic ? "note" : "any string",
-                        isSelected: selection == .automatic,
-                        isDetected: false,
-                        action: { onSelect(.automatic) }
-                    )
-
-                    ForEach(preset.strings) { string in
-                        chip(
-                            title: string.noteName,
-                            subtitle: String(format: "%.1f", string.frequency(referencePitch: referencePitch)),
-                            isSelected: selection == .locked(string.id),
-                            isDetected: detectedStringID == string.id,
-                            action: { onSelect(.locked(string.id)) }
-                        )
-                    }
+                    chips
                 }
                 .padding(.vertical, 2)
             }
+            #endif
+        }
+    }
+
+    @ViewBuilder
+    private var chips: some View {
+        chip(title: "Auto", subtitle: preset.isChromatic ? "note" : "any string", isSelected: selection == .automatic, isDetected: false, action: { onSelect(.automatic) })
+        ForEach(preset.strings) { string in
+            chip(title: string.noteName, subtitle: String(format: "%.1f", string.frequency(referencePitch: referencePitch)), isSelected: selection == .locked(string.id), isDetected: detectedStringID == string.id, action: { onSelect(.locked(string.id)) })
         }
     }
 

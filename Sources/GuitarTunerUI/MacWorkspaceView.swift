@@ -86,7 +86,7 @@ struct MacWorkspaceView: View {
                 case .bend: BendTrainerView(controller: controller)
                 }
             }
-            .frame(minWidth: 740, minHeight: 680)
+            .frame(minWidth: 740, minHeight: 740)
         }
         .tint(TunerTheme.accent)
         .sheet(isPresented: $showsSettings) { SettingsView(controller: controller).preferredColorScheme(.light) }

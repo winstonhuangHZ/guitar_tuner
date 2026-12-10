@@ -305,22 +305,24 @@ public struct ChromaBarView: View {
         self.expectedPitchClasses = expectedPitchClasses
     }
     public var body: some View {
-        GeometryReader { proxy in
+        Canvas { context, size in
             let count = ChromaProfile.pitchClassCount
             let spacing: CGFloat = 4
-            let slot = (proxy.size.width - spacing * CGFloat(count - 1)) / CGFloat(count)
-            HStack(alignment: .bottom, spacing: spacing) {
-                ForEach(0..<count, id: \.self) { pitchClass in
-                    let weight = chroma.weight(ofPitchClass: pitchClass)
-                    let expected = expectedPitchClasses.contains(pitchClass)
-                    VStack(spacing: 3) {
-                        RoundedRectangle(cornerRadius: 3).fill(expected ? TunerTheme.inTune.opacity(weight >= 0.3 ? 1 : 0.25) : TunerTheme.accent.opacity(0.35))
-                            .frame(width: slot, height: max(3, CGFloat(weight) * (proxy.size.height - 16)))
-                        Text(NoteName(rawValue: pitchClass)?.sharpName ?? "?")
-                            .font(.system(size: 8, weight: expected ? .semibold : .regular, design: .rounded))
-                    }
-                }
-            }.frame(maxHeight: .infinity, alignment: .bottom)
-        }.frame(height: 62)
+            let slot = max(0, (size.width - spacing * CGFloat(count - 1)) / CGFloat(count))
+            for pitchClass in 0..<count {
+                let weight = chroma.weight(ofPitchClass: pitchClass)
+                let expected = expectedPitchClasses.contains(pitchClass)
+                let height = max(3, CGFloat(weight) * (size.height - 16))
+                let x = CGFloat(pitchClass) * (slot + spacing)
+                let rect = CGRect(x: x, y: size.height - 16 - height, width: slot, height: height)
+                let color = expected ? TunerTheme.inTune.opacity(weight >= 0.3 ? 1 : 0.25) : TunerTheme.accent.opacity(0.35)
+                context.fill(Path(roundedRect: rect, cornerRadius: 3), with: .color(color))
+                let label = Text(NoteName(rawValue: pitchClass)?.sharpName ?? "?")
+                    .font(.system(size: 8, weight: expected ? .semibold : .regular, design: .rounded))
+                context.draw(label, at: CGPoint(x: x + slot / 2, y: size.height - 6))
+            }
+        }
+        .frame(height: 62)
+        .accessibilityLabel("Pitch class levels")
     }
 }

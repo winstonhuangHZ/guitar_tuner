@@ -17,6 +17,9 @@ struct BendTrainerView: View {
     var body: some View {
         ZStack {
             TunerTheme.background
+            #if os(macOS)
+            macLayout
+            #else
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text("Bend trainer").font(.title2.weight(.semibold))
@@ -67,6 +70,7 @@ struct BendTrainerView: View {
                     if !controller.isRunning { Button("Start listening") { Task { await controller.start() } }.buttonStyle(.borderedProminent) }
                 }.padding(20).frame(maxWidth: 640).frame(maxWidth: .infinity)
             }
+            #endif
         }
         .task { await controller.start() }
         .onDisappear { controller.saveBendSession() }
@@ -77,6 +81,54 @@ struct BendTrainerView: View {
             if previous != .completed && session.phase == .completed { controller.saveBendSession() }
         }
     }
+    #if os(macOS)
+    private var macLayout: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Bend trainer").font(.title2.weight(.semibold))
+            HStack(alignment: .top, spacing: 16) {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("Target interval").tunerSectionTitle()
+                    HStack {
+                        Button("½ step") { reset(100) }
+                        Button("Whole step") { reset(200) }
+                        Button("1½ steps") { reset(300) }
+                    }.buttonStyle(.bordered)
+                    HStack {
+                        Slider(value: Binding(get: { session.targetCents }, set: { reset($0) }), in: 25...400, step: 25)
+                        Text("+\(Int(session.targetCents))¢").monospacedDigit().frame(width: 60)
+                    }
+                    Divider()
+                    Text("Starting note → target").font(.caption).foregroundStyle(.secondary)
+                    Text("\(baseName) → \(targetName)").font(.title2.weight(.semibold))
+                    HStack {
+                        Button("Lock note") { controller.bendSession.lock(); controller.saveBendSession() }.buttonStyle(.borderedProminent).disabled(!session.canLock)
+                        Button("New attempt") { reset(session.targetCents) }.buttonStyle(.bordered)
+                    }
+                    Text(statusText).font(.callout).foregroundStyle(.secondary)
+                    Text("Hold within ±10¢ for 0.5 seconds, then release.").font(.caption).foregroundStyle(.secondary)
+                    if let message = controller.status.message { Text(message).font(.caption).foregroundStyle(TunerTheme.sharp) }
+                    if !controller.isRunning { Button("Start listening") { Task { await controller.start() } } }
+                }.tunerCard().frame(maxWidth: .infinity)
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack {
+                        Text("Target deviation").tunerSectionTitle()
+                        Spacer()
+                        Text(session.currentCents.map { TunerFormat.cents($0 - session.targetCents) } ?? "—").font(.title3.monospacedDigit())
+                    }
+                    chart.frame(height: 220)
+                    HStack {
+                        metric("Target hold", String(format: "%.1f s", session.longestHold))
+                        metric("Overshoot", session.peakCents.map { TunerFormat.cents(max(0, $0 - session.targetCents)) } ?? "—")
+                        metric("Result", session.reachedTarget ? "Held" : "Not held")
+                    }
+                    Text("Lock  →  Bend  →  Hold  →  Release").font(.caption.weight(.medium))
+                    Text("Gaps indicate unreliable input. Peak covers the whole attempt.").font(.caption).foregroundStyle(.secondary)
+                }.tunerCard().frame(maxWidth: .infinity)
+            }.frame(maxHeight: .infinity, alignment: .top)
+        }.padding(20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+    #endif
+
     private var statusText: String {
         switch session.phase {
         case .preparing: "Hold a steady note"

@@ -14,6 +14,7 @@ public struct TunerView: View {
     /// Set when the app is backgrounded while listening, so the engine can be released
     /// (microphone indicator off, no idle capture) and brought back on return.
     @State private var resumeWhenActive = false
+    @State private var showsSignalDetails = false
 
     public init(controller: TunerController) {
         self.controller = controller
@@ -22,6 +23,9 @@ public struct TunerView: View {
     public var body: some View {
         ZStack {
             TunerTheme.background
+            #if os(macOS)
+            macLayout
+            #else
             ScrollView {
                 VStack(spacing: 16) {
                     header
@@ -72,6 +76,16 @@ public struct TunerView: View {
                 .frame(maxWidth: 640)
                 .frame(maxWidth: .infinity)
             }
+            #endif
+        }
+        .sheet(isPresented: $showsSignalDetails) {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack { Text("Signal details").font(.title2.weight(.semibold)); Spacer(); Button("Done") { showsSignalDetails = false } }
+                LevelMeterView(level: controller.reading.level, rms: controller.reading.rms, gate: controller.reading.gate, clarity: controller.reading.clarity, isSignalPresent: controller.reading.isSignalPresent).tunerCard()
+                spectrumCard
+                historyCard
+                footer
+            }.padding(20).frame(minWidth: 520)
         }
         .task {
             await controller.start()
@@ -93,9 +107,33 @@ public struct TunerView: View {
             controller.stop()
         }
         #if os(macOS)
-        .frame(minWidth: 420, minHeight: 720)
+        .frame(minWidth: 740, minHeight: 680)
         #endif
     }
+
+    #if os(macOS)
+    private var macLayout: some View {
+        VStack(spacing: 14) {
+            HStack {
+                header
+                Button("Signal details") { showsSignalDetails = true }.buttonStyle(.bordered)
+            }
+            if let message = statusMessage { statusBanner(message) }
+            HStack(alignment: .top, spacing: 18) {
+                VStack(spacing: 12) {
+                    gauge.frame(maxHeight: 310)
+                    if let suggestion = controller.suggestedString {
+                        HStack { Text("Tuning \(suggestion.detailedName)?"); Spacer(); Button("Select") { controller.stringSelection = .locked(suggestion.id) } }.font(.caption)
+                    }
+                    primaryButton
+                    StringPickerView(preset: controller.preset, selection: controller.stringSelection, referencePitch: controller.referencePitch, detectedStringID: controller.reading.target?.kind.string?.id, onSelect: { controller.stringSelection = $0 }).tunerCard()
+                }.frame(maxWidth: .infinity)
+                TunerControlsView(controller: controller).tunerCard().frame(maxWidth: .infinity)
+            }
+            .frame(maxHeight: .infinity, alignment: .top)
+        }.padding(20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+    #endif
 
     // MARK: - Sections
 

@@ -14,6 +14,15 @@ public struct MetronomeView: View {
     public var body: some View {
         ZStack {
             TunerTheme.background
+            #if os(macOS)
+            VStack(spacing: 16) {
+                header
+                HStack(alignment: .top, spacing: 16) {
+                    VStack(spacing: 16) { beatCard; tempoCard; optionsCard }.frame(maxWidth: .infinity)
+                    patternCard.frame(maxWidth: .infinity)
+                }.frame(maxHeight: .infinity, alignment: .top)
+            }.padding(20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            #else
             ScrollView {
                 VStack(spacing: 16) {
                     header
@@ -26,6 +35,7 @@ public struct MetronomeView: View {
                 .frame(maxWidth: 640)
                 .frame(maxWidth: .infinity)
             }
+            #endif
         }
         .task {
             // The metronome plays through the same graph as the tuner, so make sure it is
@@ -111,6 +121,18 @@ public struct MetronomeView: View {
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
             }
+            #if os(macOS)
+            Picker("Time signature", selection: Binding(get: { controller.metronomePattern.id }, set: { id in
+                if let pattern = MetronomePattern.all.first(where: { $0.id == id }) { controller.setMetronomePattern(pattern) }
+            })) {
+                ForEach(MetronomePattern.all) { pattern in
+                    Text("\(pattern.timeSignature) · \(pattern.name)").tag(pattern.id)
+                }
+            }
+            .pickerStyle(.menu)
+            Text("Grouping: \(controller.metronomePattern.grouping.map(String.init).joined(separator: "+"))")
+                .font(.caption).foregroundStyle(.secondary)
+            #else
             LazyVGrid(
                 columns: [GridItem(.adaptive(minimum: 92), spacing: 8)],
                 alignment: .leading,
@@ -150,6 +172,7 @@ public struct MetronomeView: View {
                     .buttonStyle(.plain)
                 }
             }
+            #endif
         }
         .tunerCard()
     }
