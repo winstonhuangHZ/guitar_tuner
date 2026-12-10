@@ -263,12 +263,23 @@ public struct ProgressionTemplate: Sendable, Equatable, Identifiable, Codable {
 
 /// Scores a practice run: which chords landed, which did not.
 public struct ProgressionTrainer: Sendable {
+    /// Why a step passed or failed. Keeping "not heard" separate from "different chord"
+    /// prevents a gate, muted string or missed analysis frame from being presented as a
+    /// learner mistake.
+    public enum Outcome: String, Sendable, Equatable {
+        case correct
+        case wrongChord
+        case noSignal
+        case uncertain
+    }
+
     public struct StepScore: Sendable, Equatable, Identifiable {
         public var id: Int
         public var chordName: String
         /// Best match seen while this chord was the current one, 0...1.
         public var bestScore: Double
-        public var isCorrect: Bool
+        public var outcome: Outcome
+        public var isCorrect: Bool { outcome == .correct }
     }
 
     /// What happened on this beat, so the UI can react.
@@ -294,9 +305,18 @@ public struct ProgressionTrainer: Sendable {
     /// How many beats to wait after a chord change before judging — the player needs a
     /// moment to move their fingers.
     public var settleBeats: Int = 1
+    /// Number of seconds of recent chroma used around each metronome beat. Three frames
+    /// at the normal 10 Hz update rate tolerate one dropped analysis frame.
+    public var scoreWindow: TimeInterval = 0.28
+    /// A frame with fewer distinct sounding pitch classes than this is not reliable enough
+    /// to call a played chord simply wrong.
+    public var minimumSoundingPitchClasses: Int = 3
 
     private var currentBestScore: Double = 0
     private var currentStreak: Int = 0
+    private var currentSignalFrames = 0
+    private var currentUsableFrames = 0
+    private var recentFrames: [(timestamp: TimeInterval, chroma: ChromaProfile)] = []
     private let evaluator = ChordEvaluator()
 
     public init(progression: Progression, passScore: Double = 0.75) {
@@ -328,6 +348,9 @@ public struct ProgressionTrainer: Sendable {
         bestStreak = 0
         currentBestScore = 0
         currentStreak = 0
+        currentSignalFrames = 0
+        currentUsableFrames = 0
+        recentFrames = []
     }
 
     public mutating func update(progression newProgression: Progression) {
@@ -335,16 +358,62 @@ public struct ProgressionTrainer: Sendable {
         reset()
     }
 
-    /// Feeds one metronome beat plus whatever the tuner heard since the last one.
-    public mutating func onBeat(chroma: ChromaProfile?) -> BeatUpdate? {
+    /// Keeps a short history so scoring can use several analysis frames rather than the
+    /// single frame that happened to arrive at a beat boundary.
+    public mutating func ingest(chroma: ChromaProfile, at timestamp: TimeInterval) {
+        if let last = recentFrames.last, timestamp < last.timestamp {
+            recentFrames = []
+        }
+        recentFrames.append((timestamp, chroma))
+        let cutoff = timestamp - scoreWindow
+        if let firstFresh = recentFrames.firstIndex(where: { $0.timestamp >= cutoff }) {
+            if firstFresh > 0 {
+                recentFrames.removeFirst(firstFresh)
+            }
+        } else {
+            recentFrames = []
+        }
+    }
+
+    /// Feeds one metronome beat plus the recent analysis window.
+    ///
+    /// Passing `chroma` directly remains useful for deterministic callers. When
+    /// `timestamp` is supplied, `ingest` should have been called for arriving frames.
+    public mutating func onBeat(chroma: ChromaProfile? = nil, at timestamp: TimeInterval? = nil) -> BeatUpdate? {
         guard !isFinished else { return nil }
         let step = progression.steps[stepIndex]
         let isStepStart = beatInStep == 0
 
         // Judge only after the settle window, and only against the chord that is current.
-        if beatInStep >= settleBeats, let chroma, !chroma.isSilent {
-            let evaluation = evaluator.evaluate(chroma: chroma, target: step.voicing, detection: nil)
-            currentBestScore = max(currentBestScore, evaluation.score)
+        if beatInStep >= settleBeats {
+            let frames: [ChromaProfile]
+            if let timestamp {
+                let cutoff = timestamp - scoreWindow
+                var windowFrames = recentFrames
+                    .filter { $0.timestamp >= cutoff && $0.timestamp <= timestamp }
+                    .map { $0.chroma }
+                if let chroma {
+                    windowFrames.append(chroma)
+                }
+                frames = windowFrames
+            } else if let chroma {
+                frames = [chroma]
+            } else {
+                frames = []
+            }
+
+            for frame in frames where !frame.isSilent {
+                currentSignalFrames += 1
+                let soundingCount = frame.soundingPitchClasses(above: 0.3).count
+                if soundingCount >= minimumSoundingPitchClasses {
+                    currentUsableFrames += 1
+                }
+                let evaluation = evaluator.evaluate(chroma: frame, target: step.voicing, detection: nil)
+                currentBestScore = max(currentBestScore, evaluation.score)
+            }
+            if let timestamp {
+                recentFrames.removeAll { $0.timestamp <= timestamp }
+            }
         }
 
         var scored: StepScore?
@@ -352,18 +421,30 @@ public struct ProgressionTrainer: Sendable {
         beatsElapsed += 1
 
         if beatInStep >= step.beats {
-            let isCorrect = currentBestScore >= passScore
+            let outcome: Outcome
+            if currentBestScore >= passScore {
+                outcome = .correct
+            } else if currentUsableFrames > 0 {
+                outcome = .wrongChord
+            } else if currentSignalFrames > 0 {
+                outcome = .uncertain
+            } else {
+                outcome = .noSignal
+            }
             let score = StepScore(
                 id: stepIndex,
                 chordName: step.voicing.name,
                 bestScore: currentBestScore,
-                isCorrect: isCorrect
+                outcome: outcome
             )
             scores.append(score)
             scored = score
+            let isCorrect = outcome == .correct
             currentStreak = isCorrect ? currentStreak + 1 : 0
             bestStreak = max(bestStreak, currentStreak)
             currentBestScore = 0
+            currentSignalFrames = 0
+            currentUsableFrames = 0
             beatInStep = 0
             stepIndex += 1
         }

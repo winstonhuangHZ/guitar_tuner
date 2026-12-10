@@ -51,6 +51,28 @@ private func detect(
     detection = detector.detect(chroma)
 }
 
+private func chroma(
+    root: NoteName,
+    quality: ChordQuality,
+    bassMIDINote: Int = 36
+) -> ChromaProfile {
+    var weights = [Double](repeating: 0, count: ChromaProfile.pitchClassCount)
+    for pitchClass in quality.pitchClasses(abovePitchClass: root.rawValue) {
+        weights[pitchClass] = 1
+    }
+    var strengths = [Double](repeating: 0, count: 49)
+    let bassIndex = bassMIDINote - ChromaAnalyzer.defaultFirstMIDINote
+    if strengths.indices.contains(bassIndex) {
+        strengths[bassIndex] = 1
+    }
+    return ChromaProfile(
+        weights: weights,
+        noteStrengths: strengths,
+        firstMIDINote: ChromaAnalyzer.defaultFirstMIDINote,
+        isSilent: false
+    )
+}
+
 func runChordChecks(_ runner: CheckRunner) {
     runner.group("Chord library")
     let emptyProfile = ChromaProfile()
@@ -104,6 +126,32 @@ func runChordChecks(_ runner: CheckRunner) {
     let noiseDetection = detector.detect(analyzer.analyze(samples: noise, sampleRate: 48_000))
     runner.less(noiseDetection.confidence, 0.4, "white noise is not a confident chord")
 
+    // Low-scoring templates are retained for diagnostics but are not a named result.
+    let flatNoiseLikeChroma = ChromaProfile(
+        weights: [Double](repeating: 1, count: 12),
+        isSilent: false
+    )
+    let lowEvidence = detector.detect(flatNoiseLikeChroma)
+    runner.equal(lowEvidence.evidence, .insufficientEvidence, "a low-scoring match is marked insufficient")
+    runner.isNil(lowEvidence.best, "a low-scoring candidate is not exposed as the recognised chord")
+    runner.isNotNil(lowEvidence.leadingCandidate, "the raw leading candidate is retained for diagnostics")
+
+    // The quality picker and detector use the same candidate space. Diminished and
+    // augmented chords are symmetric, so their bass note selects the root.
+    runner.equal(
+        Set(ChordLibrary.detectableQualities),
+        Set(ChordQuality.allCases),
+        "every quality offered by the app has a detector template"
+    )
+    for quality in ChordQuality.allCases {
+        let result = detector.detect(chroma(root: .c, quality: quality))
+        runner.equal(
+            result.name,
+            NoteName.c.sharpName + quality.symbol,
+            "\(quality.rawValue) is detected with C in the bass"
+        )
+    }
+
     // A single note is not a chord.
     let singleNote = renderChord(
         ChordVoicing(id: "E2", root: .e, quality: .power, frets: [0, nil, nil, nil, nil, nil])
@@ -126,12 +174,59 @@ func runChordChecks(_ runner: CheckRunner) {
         if result.name == voicing.name {
             correct += 1
         } else {
-            mismatches.append("\(voicing.name) → \(result.name ?? "—") (\(String(format: "%.2f", result.score)))")
+            let leading = result.leadingCandidate.map { "\($0.name) \(String(format: "%.2f", $0.score))" } ?? "—"
+            mismatches.append(
+                "\(voicing.name) → \(result.name ?? "—") " +
+                "(raw \(leading), confidence \(String(format: "%.2f", result.confidence)), " +
+                "evidence \(result.evidence.rawValue))"
+            )
         }
     }
     runner.equal(correct, ChordLibrary.guitar.count, "every library voicing is identified (misses: \(mismatches.joined(separator: ", ")))")
 
     // MARK: - Chord quality
+
+    // Low tunings extend the chroma range below the old C2 floor.
+    runner.equal(
+        ChromaAnalyzer.midiRange(for: .standardGuitar).lowerBound,
+        ChromaAnalyzer.defaultFirstMIDINote,
+        "standard guitar keeps the C2 analysis floor"
+    )
+    runner.equal(ChromaAnalyzer.midiRange(for: .baritoneB).lowerBound, 35, "baritone reaches B1")
+    runner.equal(ChromaAnalyzer.midiRange(for: .sevenStringStandard).lowerBound, 35, "7-string reaches B1")
+    runner.equal(ChromaAnalyzer.midiRange(for: .eightStringStandard).lowerBound, 30, "8-string reaches F♯1")
+    runner.equal(ChromaAnalyzer.midiRange(for: .bassFiveString).lowerBound, 23, "5-string bass reaches B0")
+
+    let lowRangeCases: [(name: String, tuning: TuningPreset, frets: [Int?], root: NoteName, midi: Int)] = [
+        ("B0", .bassFiveString, [0, 7, nil, nil, nil], .b, 23),
+        ("E1", .bassFiveString, [5, 7, nil, nil, nil], .e, 28),
+        ("B1", .sevenStringStandard, [0, 7, nil, nil, nil, nil, nil], .b, 35),
+        ("F♯1", .eightStringStandard, [0, 7, nil, nil, nil, nil, nil, nil], .fSharp, 30),
+    ]
+    for testCase in lowRangeCases {
+        let lowAnalyzer = ChromaAnalyzer()
+        lowAnalyzer.configure(for: testCase.tuning, capoFret: 0, referencePitch: 440)
+        let voicing = ChordVoicing(
+            id: "low-\(testCase.name)",
+            root: testCase.root,
+            quality: .power,
+            tuning: testCase.tuning,
+            frets: testCase.frets
+        )
+        let profile = lowAnalyzer.analyze(
+            samples: renderChord(voicing, count: 32768),
+            sampleRate: 48_000
+        )
+        runner.greater(
+            profile.strength(ofMIDINote: testCase.midi),
+            0.5,
+            "the harmonic profile sees the \(testCase.name) fundamental"
+        )
+    }
+    let bassAnalyzer = ChromaAnalyzer()
+    bassAnalyzer.configure(for: .bassFiveString, capoFret: 0, referencePitch: 440)
+    runner.equal(bassAnalyzer.firstMIDINote, 23, "bass chroma starts at B0")
+    runner.greater(bassAnalyzer.maximumWindowSize, 16384, "B0 uses a longer FFT window")
 
     let qualityCases: [(id: String, quality: ChordQuality)] = [
         ("E", .major), ("Em", .minor), ("E7", .dominantSeventh), ("Emaj7", .majorSeventh),

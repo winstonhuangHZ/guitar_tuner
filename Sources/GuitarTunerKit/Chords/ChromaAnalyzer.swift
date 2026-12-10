@@ -90,6 +90,26 @@ public struct ChromaProfile: Sendable, Equatable {
 public final class ChromaAnalyzer: @unchecked Sendable {
     public static let defaultFirstMIDINote = 36   // C2
     public static let defaultLastMIDINote = 84    // C6
+    /// Chord shapes can use frets above the open strings. Fifteen frets above the highest
+    /// string covers the common neck range while keeping the per-frame note count bounded.
+    public static let chordFretHeadroom = 15
+
+    /// MIDI range that contains the instrument's open strings and the practical fretted
+    /// range above them. Low tunings extend the lower edge instead of silently beginning
+    /// at C2; standard guitar and most high instruments retain the original range.
+    public static func midiRange(
+        for preset: TuningPreset,
+        capoFret: Int = 0
+    ) -> ClosedRange<Int> {
+        let strings = preset.strings(capoFret: capoFret)
+        guard let lowest = strings.map(\.midiNumber).min(),
+              let highest = strings.map(\.midiNumber).max() else {
+            return defaultFirstMIDINote...defaultLastMIDINote
+        }
+        let first = min(defaultFirstMIDINote, lowest)
+        let last = min(96, max(defaultLastMIDINote, highest + chordFretHeadroom))
+        return first...last
+    }
 
     /// Harmonics checked when testing whether a fundamental has a series of its own.
     public var harmonicCount: Int = 5
@@ -109,6 +129,25 @@ public final class ChromaAnalyzer: @unchecked Sendable {
 
     public init() {}
 
+    /// Low notes need a longer FFT for neighbouring semitones to occupy separate bins.
+    /// Keep the original 8192-point window for the normal guitar range, then extend only
+    /// when the selected tuning reaches below C2. The chord card updates at 10 Hz, so this
+    /// trades some low-bass latency for usable pitch-class separation without making every
+    /// standard-tuning frame more expensive.
+    public var recommendedWindowSize: Int {
+        if firstMIDINote <= 32 { return 32768 }
+        if firstMIDINote < Self.defaultFirstMIDINote { return 16384 }
+        return 8192
+    }
+
+    public func configure(for preset: TuningPreset, capoFret: Int, referencePitch: Double) {
+        let range = Self.midiRange(for: preset, capoFret: capoFret)
+        firstMIDINote = range.lowerBound
+        lastMIDINote = range.upperBound
+        maximumWindowSize = max(8192, recommendedWindowSize)
+        self.referencePitch = referencePitch
+    }
+
     public func analyze(samples: [Float], sampleRate: Double) -> ChromaProfile {
         guard sampleRate > 0, samples.count >= 1024 else { return .silent }
 
@@ -117,7 +156,7 @@ public final class ChromaAnalyzer: @unchecked Sendable {
             maximum: maximumWindowSize
         )
         guard size >= 512 else { return .silent }
-        var magnitudes = spectral.transform(samples: samples, requestedSize: size)
+        let magnitudes = spectral.transform(samples: samples, requestedSize: size)
         guard !magnitudes.isEmpty else { return .silent }
 
         let noteCount = max(0, lastMIDINote - firstMIDINote + 1)

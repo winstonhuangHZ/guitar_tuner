@@ -254,6 +254,8 @@ public final class TunerController {
     var trainer: ProgressionTrainer = ProgressionTrainer(
         progression: ProgressionTemplate.popFour.resolve(in: .cMajor)
     )
+    /// Invalidates delayed beat callbacks when a run is stopped or restarted.
+    var progressionRunToken = 0
     var historyRecordCount = 0
     #endif
     private let ringBuffer = AudioSampleRingBuffer()
@@ -329,7 +331,21 @@ public final class TunerController {
         playback.onBeat = { [weak self] beat in
             guard let self else { return }
             self.lastBeat = beat
-            self.advanceProgressionIfNeeded()
+            guard self.isProgressionRunning else { return }
+            let now = HostClock.now
+            let delay = HostClock.seconds(from: now, to: beat.hostTime)
+            let token = self.progressionRunToken
+            if delay <= 0.002 {
+                self.advanceProgressionIfNeeded()
+                return
+            }
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+                guard let self, !Task.isCancelled,
+                      self.isProgressionRunning,
+                      self.progressionRunToken == token else { return }
+                self.advanceProgressionIfNeeded()
+            }
         }
     }
 
@@ -509,6 +525,9 @@ public final class TunerController {
     private func apply(chroma newChroma: ChromaProfile) {
         chroma = newChroma
         chordDetection = newChroma.isSilent ? .none : Self.chordDetector.detect(newChroma)
+        if isProgressionRunning {
+            trainer.ingest(chroma: newChroma, at: Date.timeIntervalSinceReferenceDate)
+        }
         updateChordEvaluation()
     }
 

@@ -17,6 +17,7 @@ final class AnalysisPipeline: @unchecked Sendable {
     private let chromaAnalyzer = ChromaAnalyzer()
     private var selection: TuningSelection
     private var window: [Float] = []
+    private var chromaWindow: [Float] = []
     private var frameIndex = 0
 
     private var timer: DispatchSourceTimer?
@@ -84,7 +85,11 @@ final class AnalysisPipeline: @unchecked Sendable {
             let presetChanged = self.selection.preset != selection.preset
             let referenceChanged = self.selection.referencePitch != selection.referencePitch
             self.selection = selection
-            self.chromaAnalyzer.referencePitch = selection.referencePitch
+            self.chromaAnalyzer.configure(
+                for: selection.preset,
+                capoFret: selection.capoFret,
+                referencePitch: selection.referencePitch
+            )
             if presetChanged || referenceChanged {
                 self.evaluator.reset()
                 self.stabilizer.reset()
@@ -171,7 +176,10 @@ final class AnalysisPipeline: @unchecked Sendable {
             onSpectrum(spectrumAnalyzer.analyze(samples: frame, sampleRate: sampleRate))
         }
         if let onChroma, frameIndex % 2 == 1 {
-            onChroma(chromaAnalyzer.analyze(samples: frame, sampleRate: sampleRate))
+            let chromaCount = min(chromaAnalyzer.maximumWindowSize, available)
+            if ringBuffer.latest(count: chromaCount, into: &chromaWindow) >= 1024 {
+                onChroma(chromaAnalyzer.analyze(samples: chromaWindow, sampleRate: sampleRate))
+            }
         }
     }
 

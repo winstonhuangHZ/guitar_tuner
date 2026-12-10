@@ -17,11 +17,12 @@ public final class AudioSampleRingBuffer: @unchecked Sendable {
     private var filledCount = 0
     private var storedSampleRate: Double
     /// Reused by the multi-channel downmix path so the audio thread never allocates.
-    private var downmixScratch = [Float](repeating: 0, count: 4096)
+    private var downmixScratch: [Float]
 
     public init(capacity: Int = 1 << 16, sampleRate: Double = 44_100) {
         let size = max(capacity, 1024)
         self.storage = [Float](repeating: 0, count: size)
+        self.downmixScratch = [Float](repeating: 0, count: size)
         self.storedSampleRate = sampleRate
     }
 
@@ -130,23 +131,33 @@ public extension AudioSampleRingBuffer {
 
         // Average the channels: on a device with several capsules one may be quieter or
         // noisier than another, and averaging is cheaper than deciding which to trust.
-        if downmixScratch.count < frames {
-            downmixScratch = [Float](repeating: 0, count: frames)
-        }
-        downmixScratch.withUnsafeMutableBufferPointer { scratch in
-            guard let scratchBase = scratch.baseAddress else { return }
-            for frame in 0..<frames {
-                var sum: Float = 0
-                for channel in 0..<channelCount {
-                    sum += channels[channel][frame]
+        //
+        // A device can hand us a block larger than the ring. Downmix it in bounded chunks
+        // using storage allocated at init; resizing here would allocate on the audio
+        // thread. If the ring lock is busy, an individual chunk may be dropped, matching
+        // the normal lossy capture behaviour.
+        var offset = 0
+        var appendedAny = false
+        while offset < frames {
+            let chunkCount = min(downmixScratch.count, frames - offset)
+            downmixScratch.withUnsafeMutableBufferPointer { scratch in
+                guard let scratchBase = scratch.baseAddress else { return }
+                for frame in 0..<chunkCount {
+                    var sum: Float = 0
+                    for channel in 0..<channelCount {
+                        sum += channels[channel][offset + frame]
+                    }
+                    scratchBase[frame] = sum / Float(channelCount)
                 }
-                scratchBase[frame] = sum / Float(channelCount)
             }
+            let appended = downmixScratch.withUnsafeBufferPointer { scratch in
+                guard let scratchBase = scratch.baseAddress else { return false }
+                return append(UnsafeBufferPointer(start: scratchBase, count: chunkCount))
+            }
+            appendedAny = appendedAny || appended
+            offset += chunkCount
         }
-        return downmixScratch.withUnsafeBufferPointer { scratch in
-            guard let scratchBase = scratch.baseAddress else { return false }
-            return append(UnsafeBufferPointer(start: scratchBase, count: frames))
-        }
+        return appendedAny
     }
 }
 #endif

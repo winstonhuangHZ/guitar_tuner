@@ -1,0 +1,8 @@
+group,eligible_frames_before,eligible_frames_after,candidate_before,candidate_after,exact_pitch_class_set_before,exact_pitch_class_set_after,confident_before,confident_after,confident_exact_before,confident_exact_after
+directinput,9559,9559,8513,8431,3485,4365,4314,4702,2327,2880
+micamp,9559,9559,8937,8872,4123,5069,4497,5018,2837,3509
+ego,9559,9559,7936,7583,2684,3202,2656,2859,1292,1633
+exo,9559,9559,8458,7222,2673,2974,1990,2200,992,1308
+dim,4976,4976,4261,4031,22,2116,985,1641,5,1075
+aug,1736,1736,1481,1422,0,1052,471,1027,0,840
+other,31524,31524,28102,26655,12943,12442,12001,12111,7443,7415

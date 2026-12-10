@@ -11,13 +11,15 @@ p = argparse.ArgumentParser()
 p.add_argument('archive', type=Path)
 p.add_argument('--sources', nargs='+', choices=['directinput', 'micamp', 'ego', 'exo'])
 p.add_argument('--min-velocity', type=int, default=20)
+p.add_argument('--results-dir', type=Path, help='alternate replay directory to read')
 a = p.parse_args()
 with zipfile.ZipFile(a.archive) as archive:
     midi = {}
     for member in archive.namelist():
         if member.lower().endswith('.mid') and '__MACOSX' not in member:
             midi.setdefault(Path(member).stem.split('_', 1)[-1].lower(), []).append(member)
-    frames = sorted((DATA / 'results' / a.archive.stem).glob('*_standard.csv'))
+    results = a.results_dir or DATA / 'results' / a.archive.stem
+    frames = sorted(results.glob('*_standard.csv'))
     frames = [path for path in frames if (not a.sources or path.stem.split('_', 1)[0] in a.sources)
               and path.stem.rsplit('_', 2)[1] == ('pickup' if path.stem.startswith('directinput_') else 'microphone')]
     for index, path in enumerate(frames, 1):

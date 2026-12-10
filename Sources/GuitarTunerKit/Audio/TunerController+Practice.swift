@@ -16,6 +16,9 @@ public extension TunerController {
     var progressionBestStreak: Int { trainer.bestStreak }
     var progressionCurrentVoicing: ChordVoicing? { trainer.currentVoicing }
     var progressionIsFinished: Bool { trainer.isFinished }
+    var progressionNoSignalCount: Int { trainer.scores.filter { $0.outcome == .noSignal }.count }
+    var progressionUncertainCount: Int { trainer.scores.filter { $0.outcome == .uncertain }.count }
+    var progressionWrongChordCount: Int { trainer.scores.filter { $0.outcome == .wrongChord }.count }
 
     /// The target currently being listened for, including the capo.
     var capoedPracticeTarget: ChordVoicing? {
@@ -211,6 +214,7 @@ public extension TunerController {
 
     func setProgression(_ newProgression: Progression) {
         guard newProgression.id != progression.id else { return }
+        progressionRunToken &+= 1
         progression = newProgression
         trainer.update(progression: newProgression)
         progressionUpdate = nil
@@ -232,6 +236,7 @@ public extension TunerController {
 
     /// Starts listening for the progression, with the metronome keeping time.
     func startProgression() {
+        progressionRunToken &+= 1
         Task {
             trainer.reset()
             progressionUpdate = nil
@@ -244,6 +249,7 @@ public extension TunerController {
     }
 
     func stopProgression() {
+        progressionRunToken &+= 1
         isProgressionRunning = false
         progressionUpdate = nil
     }
@@ -256,7 +262,7 @@ public extension TunerController {
     /// Called on every metronome beat.
     func advanceProgressionIfNeeded() {
         guard isProgressionRunning else { return }
-        let update = trainer.onBeat(chroma: chroma)
+        let update = trainer.onBeat(at: Date.timeIntervalSinceReferenceDate)
         progressionUpdate = update
         if update?.isFinished == true {
             isProgressionRunning = false

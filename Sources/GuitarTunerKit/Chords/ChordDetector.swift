@@ -2,6 +2,16 @@ import Foundation
 
 /// What the detector heard.
 public struct ChordDetection: Sendable, Equatable {
+    /// How much evidence supports the leading name. This is deliberately separate from
+    /// the ranked candidates: low-scoring candidates are useful diagnostics, but they are
+    /// not a recognised chord and must not be presented as one.
+    public enum Evidence: String, Sendable, Equatable {
+        case noSignal
+        case insufficientEvidence
+        case tentative
+        case probable
+    }
+
     public struct Candidate: Sendable, Equatable, Identifiable {
         public var id: String
         public var name: String
@@ -10,32 +20,46 @@ public struct ChordDetection: Sendable, Equatable {
         public var score: Double
     }
 
+    /// Ranked candidates retained for diagnostics and threshold analysis. Use `best`
+    /// rather than `candidates.first` when a user-facing chord name is needed.
     public var candidates: [Candidate]
     public var chroma: ChromaProfile
-    /// Cosine similarity of the winning template, 0...1.
+    /// Weighted coverage of the winning template after the unexplained-energy penalty.
     public var score: Double
     /// 0...1, combining how well the winner fits with how far ahead it is.
     public var confidence: Double
+    public var evidence: Evidence
 
     public init(
         candidates: [Candidate] = [],
         chroma: ChromaProfile = .silent,
         score: Double = 0,
-        confidence: Double = 0
+        confidence: Double = 0,
+        evidence: Evidence = .noSignal
     ) {
         self.candidates = candidates
         self.chroma = chroma
         self.score = score
         self.confidence = confidence
+        self.evidence = evidence
     }
 
     public static let none = ChordDetection()
 
-    public var best: Candidate? { candidates.first }
+    /// Best candidate that cleared the absolute score threshold. Check `evidence` before
+    /// presenting it: a tentative result needs a qualifier, while an insufficient result
+    /// has no candidate here at all.
+    public var best: Candidate? {
+        guard evidence == .probable || evidence == .tentative else { return nil }
+        return candidates.first
+    }
+
+    /// Highest-scoring raw template, even when it did not clear the reporting threshold.
+    public var leadingCandidate: Candidate? { candidates.first }
     public var name: String? { best?.name }
     public var root: NoteName? { best?.root }
     public var quality: ChordQuality? { best?.quality }
-    public var isConfident: Bool { confidence >= 0.5 }
+    public var isConfident: Bool { evidence == .probable }
 }
 
 /// Matches a `ChromaProfile` against chord templates.
@@ -49,7 +73,8 @@ public struct ChordDetector: Sendable {
     /// a bare root + fifth (a power chord) would win every time, because its two-note
     /// template always "fits" inside a full triad.
     public var extraPenalty: Double
-    /// Score below which nothing is reported, however confident the ranking.
+    /// Score below which no chord is reported, however confident the ranking. Raw
+    /// candidates remain in `ChordDetection.candidates` for diagnostics.
     public var minimumScore: Double
     /// Score difference (against the best *differently-shaped* chord) that counts as a
     /// clear win.
@@ -118,11 +143,13 @@ public struct ChordDetector: Sendable {
     ]
 
     public func detect(_ chroma: ChromaProfile) -> ChordDetection {
-        guard !chroma.isSilent else { return .none }
+        guard !chroma.isSilent else {
+            return ChordDetection(chroma: chroma, evidence: .noSignal)
+        }
 
         let sounding = chroma.soundingPitchClasses(above: soundingThreshold)
         guard sounding.count >= minimumSoundingNotes else {
-            return ChordDetection(candidates: [], chroma: chroma)
+            return ChordDetection(chroma: chroma, evidence: .insufficientEvidence)
         }
 
         let bass = chroma.bassPitchClass(above: bassThreshold)
@@ -148,7 +175,12 @@ public struct ChordDetector: Sendable {
 
         candidates.sort { $0.score > $1.score }
         guard let best = candidates.first, best.score >= minimumScore else {
-            return ChordDetection(candidates: Array(candidates.prefix(5)), chroma: chroma)
+            return ChordDetection(
+                candidates: Array(candidates.prefix(5)),
+                chroma: chroma,
+                score: candidates.first?.score ?? 0,
+                evidence: .insufficientEvidence
+            )
         }
 
         // Some chords are the same notes in a different order (C6 and Am7). Those are not
@@ -163,12 +195,18 @@ public struct ChordDetector: Sendable {
         let fit = (best.score - minimumScore) / max(1 - minimumScore, 1e-6)
         let decisiveness = margin / max(decisiveMargin, 1e-6)
         let confidence = min(max(fit, 0), 1) * min(max(decisiveness, 0), 1)
+        // Clean full chords can have a close differently-shaped rival when several
+        // extensions share the same sounding notes. Below 0.5 still means "possible",
+        // but the absolute score threshold above prevents 0%-grade matches from
+        // acquiring a definitive name.
+        let evidence: ChordDetection.Evidence = confidence >= 0.4 ? .probable : .tentative
 
         return ChordDetection(
             candidates: Array(candidates.prefix(5)),
             chroma: chroma,
             score: best.score,
-            confidence: confidence
+            confidence: confidence,
+            evidence: evidence
         )
     }
 

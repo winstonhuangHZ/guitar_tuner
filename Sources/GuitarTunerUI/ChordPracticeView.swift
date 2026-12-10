@@ -285,10 +285,15 @@ private struct LiveChordCard: View {
             HStack {
                 Text("Notes heard in the chord").tunerSectionTitle()
                 Spacer()
-                if let detection = controller.chordDetection.best {
-                    Text("\(detection.name) · \(Int((controller.chordDetection.confidence * 100).rounded()))%")
+                if controller.chordDetection.evidence == .probable,
+                   let best = controller.chordDetection.best {
+                    Text("\(best.name) · \(Int((controller.chordDetection.confidence * 100).rounded()))%")
                         .font(.caption.monospacedDigit())
-                } else { Text("Listening…").font(.caption).foregroundStyle(.secondary) }
+                } else {
+                    Text(provisionalDescription)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
             ChromaBarView(chroma: controller.chroma, expectedPitchClasses: voicing.pitchClasses)
             if let evaluation = controller.chordEvaluation {
@@ -299,6 +304,23 @@ private struct LiveChordCard: View {
             Text("This detects note names across the chord, not which string played them. Harmonics and room noise can affect the result.")
                 .font(.caption).foregroundStyle(.secondary)
         }.tunerCard()
+    }
+
+    private var provisionalDescription: String {
+        let detection = controller.chordDetection
+        switch detection.evidence {
+        case .noSignal:
+            return "Listening…"
+        case .insufficientEvidence:
+            return "Not enough notes to name a chord"
+        case .tentative:
+            if let candidate = detection.leadingCandidate {
+                return "Possibly \(candidate.name) · weak match"
+            }
+            return "Uncertain chord"
+        case .probable:
+            return "Listening…"
+        }
     }
 }
 

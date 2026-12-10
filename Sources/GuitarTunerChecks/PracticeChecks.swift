@@ -408,7 +408,7 @@ func runProgressionChecks(_ runner: CheckRunner) {
     for _ in 0..<4 {
         _ = trainer.onBeat(chroma: chroma(for: cMajor)) // expected G
     }
-    runner.expect(!(trainer.scores.last?.isCorrect ?? true), "the wrong chord is marked wrong")
+    runner.equal(trainer.scores.last?.outcome, .wrongChord, "the wrong chord is marked as a different chord")
     runner.near(trainer.accuracy, 0.5, accuracy: 1e-9, "accuracy reflects one of two")
     runner.equal(trainer.bestStreak, 1, "a wrong chord resets the streak")
 
@@ -418,7 +418,36 @@ func runProgressionChecks(_ runner: CheckRunner) {
         _ = silentTrainer.onBeat(chroma: .silent)
     }
     runner.expect(!(silentTrainer.scores.first?.isCorrect ?? true), "not playing is not correct")
+    runner.equal(silentTrainer.scores.first?.outcome, .noSignal, "silence is reported as no signal")
     runner.near(silentTrainer.averageScore, 0, accuracy: 1e-9, "silence scores zero")
+
+    // One sounding pitch is not enough evidence to call the chord wrong.
+    var singleNoteWeights = [Double](repeating: 0, count: 12)
+    singleNoteWeights[cMajor.root.rawValue] = 1
+    let singleNote = ChromaProfile(weights: singleNoteWeights, isSilent: false)
+    var uncertainTrainer = ProgressionTrainer(progression: popInC)
+    for _ in 0..<4 {
+        _ = uncertainTrainer.onBeat(chroma: singleNote)
+    }
+    runner.equal(
+        uncertainTrainer.scores.first?.outcome,
+        .uncertain,
+        "a weak or incomplete signal is marked uncertain"
+    )
+
+    // A short history keeps a correct frame that arrived slightly before the beat even
+    // when the newest frame at the beat itself is silent.
+    var windowed = ProgressionTrainer(progression: popInC)
+    _ = windowed.onBeat(chroma: chroma(for: cMajor), at: 10.0)
+    windowed.ingest(chroma: chroma(for: cMajor), at: 11.0)
+    windowed.ingest(chroma: .silent, at: 11.1)
+    _ = windowed.onBeat(at: 11.1)
+    _ = windowed.onBeat(at: 11.8)
+    _ = windowed.onBeat(at: 12.6)
+    runner.expect(
+        windowed.scores.first?.isCorrect ?? false,
+        "the score window uses a recent correct frame instead of only the beat snapshot"
+    )
 
     // The first beat is a grace period: judging starts after it.
     var impatient = ProgressionTrainer(progression: popInC)

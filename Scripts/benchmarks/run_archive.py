@@ -16,8 +16,9 @@ parser.add_argument('archive', type=Path)
 parser.add_argument('--modes', nargs='+', choices=['microphone','pickup'], default=['microphone','pickup'])
 parser.add_argument('--sources', nargs='+', choices=['directinput','micamp','ego','exo'])
 parser.add_argument('--presets', nargs='+', choices=['standard','chromatic'], default=['standard'])
+parser.add_argument('--results-dir', type=Path, help='alternate directory for this replay run')
 args = parser.parse_args()
-results = DATA/'results'/args.archive.stem
+results = args.results_dir or DATA/'results'/args.archive.stem
 results.mkdir(parents=True, exist_ok=True)
 
 def suffix(name):

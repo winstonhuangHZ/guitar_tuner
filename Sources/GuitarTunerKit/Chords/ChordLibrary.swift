@@ -76,15 +76,14 @@ public enum ChordLibrary {
         return order.map { ($0, buckets[$0] ?? []) }
     }()
 
-    /// Candidate chords for the detector: every root with every quality that at least one
-    /// voicing in the library uses.
-    public static let detectableQualities: [ChordQuality] = {
-        var seen: [ChordQuality] = []
-        for voicing in guitar where !seen.contains(voicing.quality) {
-            seen.append(voicing.quality)
-        }
-        return seen
-    }()
+    /// Candidate qualities for the detector.
+    ///
+    /// Voicing search and the quality picker already support every `ChordQuality`. Limiting
+    /// detection to qualities that happened to appear in the handwritten library made the
+    /// interface and recogniser disagree, and left common guitar colours such as diminished
+    /// and augmented chords with no possible answer. Symmetric qualities are disambiguated
+    /// by the detected bass pitch class, the same mechanism used for C6/Am7.
+    public static let detectableQualities: [ChordQuality] = ChordQuality.allCases
 
     public static func voicing(id: String) -> ChordVoicing? {
         guitar.first { $0.id == id }

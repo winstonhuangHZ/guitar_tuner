@@ -50,6 +50,20 @@ swift run GuitarTunerChecks
 ./Scripts/verify-audio-callbacks.sh
 ```
 
+When comparing a modified detector without overwriting the baseline, pass a separate
+result directory and aggregate both runs:
+
+```sh
+python3 Scripts/benchmarks/run_archive.py data/Guitar-TECHS/P1_chords.zip \
+  --results-dir data/Guitar-TECHS/results/fixes-2026-12-10/P1_chords
+python3 Scripts/benchmarks/rescore_chords_early.py data/Guitar-TECHS/P1_chords.zip \
+  --results-dir data/Guitar-TECHS/results/fixes-2026-12-10/P1_chords
+python3 Scripts/benchmarks/compare_chord_results.py \
+  data/Guitar-TECHS/results/P1_chords \
+  data/Guitar-TECHS/results/fixes-2026-12-10/P1_chords \
+  --output reports/guitar-techs/fixes-2026-12-10-P1-chords.csv
+```
+
 The early chord sensitivity analysis restricts each retained MIDI note to 0.2–1.2 s after its onset; staggered note onsets can shorten the overlapping window. The additional P2 direct-input run lowers the velocity threshold from 20 to 1, which may include spurious MIDI notes, to show how this label-filtering choice changes the results.
 
 The synthetic scripts additionally require NumPy and SciPy. `run_archive.py` accepts `--sources directinput`, `micamp`, `ego`, or `exo` to shard non-overlapping work and supports the other archive categories when filenames pair unambiguously; it logs and fails on unmatched items rather than silently excluding them. `score_pitch.py` supports `--max-after-start 1.2` for onset-window sensitivity and `--midi-offset-seconds` for alignment sensitivity. Raw replay tables and per-event records are in the ignored data directory; checked-in summaries are derived outputs. When reproducing after modifying a replay binary, remove or relocate prior generated results first: `run_archive.py` and `run_single_notes.py` currently skip already existing output pairs. Never delete original archives when refreshing results.

@@ -135,16 +135,16 @@ public struct PracticeProgressView: View {
                                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                                     .fill(background(for: score, isCurrent: isCurrent))
                             )
-                            .foregroundStyle(score != nil || isCurrent ? TunerTheme.onAccent : Color.primary)
+                            .foregroundStyle(foreground(for: score, isCurrent: isCurrent))
                     }
                 }
                 .padding(.vertical, 2)
             }
 
             if controller.progressionIsFinished {
-                Text("Finished — \(Int((controller.progressionAccuracy * 100).rounded()))% of the changes landed.")
+                Text(finishedSummary)
                     .font(.callout)
-                    .foregroundStyle(TunerTheme.inTune)
+                    .foregroundStyle(controller.progressionAccuracy == 1 ? TunerTheme.inTune : Color.primary)
             } else if controller.isProgressionRunning {
                 Text(nextChordHint)
                     .font(.caption)
@@ -200,9 +200,37 @@ public struct PracticeProgressView: View {
 
     private func background(for score: ProgressionTrainer.StepScore?, isCurrent: Bool) -> Color {
         if let score {
-            return score.isCorrect ? TunerTheme.inTune : TunerTheme.sharp
+            switch score.outcome {
+            case .correct: return TunerTheme.inTune
+            case .wrongChord: return TunerTheme.sharp
+            case .uncertain: return TunerTheme.flat
+            case .noSignal: return TunerTheme.idle
+            }
         }
         return isCurrent ? TunerTheme.accent : TunerTheme.subtleFill
+    }
+
+    private func foreground(for score: ProgressionTrainer.StepScore?, isCurrent: Bool) -> Color {
+        if score?.outcome == .noSignal {
+            return Color.primary
+        }
+        return score != nil || isCurrent ? TunerTheme.onAccent : Color.primary
+    }
+
+    private var finishedSummary: String {
+        let landed = controller.progressionScores.filter(\.isCorrect).count
+        let total = controller.progressionScores.count
+        var parts = ["Finished — \(landed)/\(total) changes landed"]
+        if controller.progressionWrongChordCount > 0 {
+            parts.append("\(controller.progressionWrongChordCount) different")
+        }
+        if controller.progressionUncertainCount > 0 {
+            parts.append("\(controller.progressionUncertainCount) unclear")
+        }
+        if controller.progressionNoSignalCount > 0 {
+            parts.append("\(controller.progressionNoSignalCount) not heard")
+        }
+        return parts.joined(separator: " · ")
     }
 
     private var scoreCard: some View {
