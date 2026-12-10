@@ -34,7 +34,7 @@ struct GuitarTunerMacApp: App {
                 .preferredColorScheme(.light)
         }
         #if os(macOS)
-        .defaultSize(width: 520, height: 900)
+        .defaultSize(width: 1020, height: 800)
         .windowResizability(.contentMinSize)
         .commands {
             CommandGroup(replacing: .newItem) {}

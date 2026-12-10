@@ -44,6 +44,9 @@ public struct AppView: View {
     }
 
     public var body: some View {
+        #if os(macOS)
+        MacWorkspaceView(controller: controller, initialMode: mode)
+        #else
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 Picker("Mode", selection: $mode) {
@@ -89,5 +92,6 @@ public struct AppView: View {
             SettingsView(controller: controller)
                 .preferredColorScheme(.light)
         }
+        #endif
     }
 }

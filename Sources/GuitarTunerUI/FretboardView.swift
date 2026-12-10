@@ -9,10 +9,10 @@ struct FretboardView: View {
     @State private var showDegrees = false
     @State private var selected: String?
     @State private var upperFrets = false
-    private let rootColor = Color(red: 0.38, green: 0.19, blue: 0.10)
-    private let toneColor = Color(red: 0.88, green: 0.78, blue: 0.67)
-    private let boardColor = Color(red: 0.97, green: 0.94, blue: 0.90)
-    private let lineColor = Color(red: 0.38, green: 0.27, blue: 0.20)
+    private let rootColor = Color(white: 0.14)
+    private let toneColor = Color(white: 0.88)
+    private let boardColor = Color.white
+    private let lineColor = Color(white: 0.35)
     private var frets: ClosedRange<Int> { upperFrets ? 13...24 : 0...12 }
 
     // Consecutive equal-tempered fret spaces shrink by the twelfth root of two.
@@ -70,7 +70,7 @@ struct FretboardView: View {
                             ScrollView(.horizontal) { board }
                             HStack(spacing: 14) {
                                 Label("Root", systemImage: "circle.fill").foregroundStyle(rootColor)
-                                Label("Scale tone", systemImage: "circle.fill").foregroundStyle(Color(red: 0.58, green: 0.40, blue: 0.28))
+                                Label("Scale tone", systemImage: "circle.fill").foregroundStyle(Color(white: 0.50))
                             }.font(.caption)
                             Text(selected ?? "Select a scale tone to hear it and see its sounding pitch.")
                                 .font(.caption).foregroundStyle(.secondary)

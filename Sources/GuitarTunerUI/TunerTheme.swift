@@ -1,25 +1,25 @@
 import GuitarTunerKit
 import SwiftUI
 
-/// A warm, high-contrast palette inspired by an instrument workbench.
+/// A neutral, high-contrast palette for the toolkit.
 /// The app currently uses a light appearance across its shared interfaces.
 public enum TunerTheme {
     // MARK: Accents
 
     /// Too low.
-    public static let flat = Color(red: 0.20, green: 0.38, blue: 0.57)
+    public static let flat = Color(white: 0.32)
     /// Too high.
-    public static let sharp = Color(red: 0.68, green: 0.31, blue: 0.15)
+    public static let sharp = Color(white: 0.42)
     /// In tune.
-    public static let inTune = Color(red: 0.16, green: 0.44, blue: 0.32)
+    public static let inTune = Color(white: 0.22)
     /// No signal.
     public static let idle = Color(white: 0.62)
-    public static let accent = Color(red: 0.55, green: 0.29, blue: 0.16)
+    public static let accent = Color(white: 0.18)
 
     // MARK: Surfaces
 
     /// Page background: white with the faintest grey so white cards still read as cards.
-    public static let canvas = Color(red: 0.965, green: 0.957, blue: 0.938)
+    public static let canvas = Color(white: 0.975)
     public static let surface = Color.white
     /// Unfilled meter / gauge track.
     public static let track = Color.black.opacity(0.07)
