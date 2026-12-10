@@ -3,16 +3,16 @@ import SwiftUI
 
 struct BendTrainerView: View {
     @Bindable var controller: TunerController
-    @State private var targetCents = 200.0
-    @State private var baseFrequency: Double?
-    @State private var baseNote: Note?
-    @State private var samples: [(time: TimeInterval, cents: Double)] = []
-    @State private var currentCents: Double?
-    private var liveFrequency: Double? {
-        let reading = controller.reading
-        guard !reading.isHeld, reading.clarity >= 0.55, reading.rms >= reading.gate,
-              let frequency = reading.rawFrequency, frequency.isFinite, frequency > 0 else { return nil }
-        return frequency
+    private var session: BendSession { controller.bendSession }
+    private var baseName: String {
+        guard let frequency = session.baseFrequency,
+              let note = NoteMath.nearestNote(forFrequency: frequency, referencePitch: controller.referencePitch)?.note else { return "—" }
+        return note.description()
+    }
+    private var targetName: String {
+        guard let base = session.baseFrequency, session.targetCents.truncatingRemainder(dividingBy: 100) == 0,
+              let note = NoteMath.nearestNote(forFrequency: base * pow(2, session.targetCents / 1200), referencePitch: controller.referencePitch)?.note else { return "+\(Int(session.targetCents))¢" }
+        return note.description()
     }
     var body: some View {
         ZStack {
@@ -20,48 +20,47 @@ struct BendTrainerView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text("Bend trainer").font(.title2.weight(.semibold))
-                    Text("Play and hold the starting note, lock it, then bend toward the target.")
-                        .foregroundStyle(.secondary)
-                    VStack(alignment: .leading, spacing: 14) {
+                    Text("Hold a steady starting note, lock it, then bend and return.").foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 16) {
                         HStack {
-                            Text("Preset").foregroundStyle(.secondary)
-                            Button("Half step") { targetCents = 100 }
-                            Button("Whole step") { targetCents = 200 }
-                            Button("1½ steps") { targetCents = 300 }
+                            Button("Half step") { reset(100) }
+                            Button("Whole step") { reset(200) }
+                            Button("1½ steps") { reset(300) }
                         }.buttonStyle(.bordered)
                         HStack {
                             Text("Target")
-                            Slider(value: $targetCents, in: 25...400, step: 25)
-                            Text("+\(Int(targetCents))¢").monospacedDigit().frame(width: 65)
+                            Slider(value: Binding(get: { session.targetCents }, set: { reset($0) }), in: 25...400, step: 25)
+                            Text("+\(Int(session.targetCents))¢").monospacedDigit().frame(width: 65)
                         }
-                        HStack {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(baseNote.map { "Starting note: \($0.description())" } ?? "Starting note not locked")
-                                    .font(.headline)
-                                Text(baseFrequency.map { TunerFormat.frequency($0) } ?? "Play one note")
-                                    .font(.caption).foregroundStyle(.secondary)
+                        HStack(alignment: .top) {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text("Starting note → target").font(.caption).foregroundStyle(.secondary)
+                                Text("\(baseName) → \(targetName)").font(.title2.weight(.semibold))
                             }
                             Spacer()
-                            Button(baseFrequency == nil ? "Lock note" : "Lock again") { lockNote() }
-                                .buttonStyle(.borderedProminent).disabled(liveFrequency == nil)
+                            VStack(alignment: .trailing, spacing: 5) {
+                                Text("Target deviation").font(.caption).foregroundStyle(.secondary)
+                                Text(session.currentCents.map { TunerFormat.cents($0 - session.targetCents) } ?? "—")
+                                    .font(.title2.monospacedDigit())
+                            }
                         }
-                        if let currentCents {
-                            Text("Target error: \(TunerFormat.cents(currentCents - targetCents))")
-                                .font(.headline.monospacedDigit())
-                        } else {
-                            Text(baseFrequency == nil ? "Waiting for a clear note" : "Play the locked note and bend")
-                                .foregroundStyle(.secondary)
+                        HStack {
+                            Button("Lock note") { controller.bendSession.lock(); controller.saveBendSession() }
+                                .buttonStyle(.borderedProminent).disabled(!session.canLock)
+                            Button("New attempt") { reset(session.targetCents) }.buttonStyle(.bordered)
+                            Spacer()
+                            Text(statusText).font(.caption).foregroundStyle(.secondary)
                         }
-                        if let currentCents {
-                            Text(abs(currentCents - targetCents) <= 10 ? "Within 10¢ of target" : (currentCents < targetCents ? "Bend higher" : "Ease back"))
-                                .font(.subheadline).foregroundStyle(abs(currentCents - targetCents) <= 10 ? TunerTheme.inTune : .secondary)
+                        chart.frame(height: 220)
+                        HStack(alignment: .top) {
+                            metric("Target hold", String(format: "%.1f s", session.longestHold))
+                            metric("Overshoot", session.peakCents.map { TunerFormat.cents(max(0, $0 - session.targetCents)) } ?? "—")
+                            metric("Result", session.reachedTarget ? "Held" : "Not held")
                         }
-                        if let peak = samples.map(\.cents).max() {
-                            Text("Peak: \(TunerFormat.cents(peak)) · overshoot: \(TunerFormat.cents(max(0, peak - targetCents)))")
-                                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                        }
-                        chart.frame(height: 180)
-                        Text("Last 6 seconds · gap means no reliable signal. Pitch is measured relative to the locked frequency.")
+                        Divider()
+                        Text("Lock  →  Bend  →  Hold  →  Release")
+                            .font(.subheadline.weight(.medium))
+                        Text("Hold within ±10¢ for 0.5 s. Gaps indicate unreliable input. Peak covers the whole attempt.")
                             .font(.caption).foregroundStyle(.secondary)
                     }.tunerCard()
                     if let message = controller.status.message { Text(message).foregroundStyle(TunerTheme.sharp) }
@@ -70,46 +69,54 @@ struct BendTrainerView: View {
             }
         }
         .task { await controller.start() }
-        .onChange(of: controller.reading) { _, reading in update(reading) }
-        .onChange(of: targetCents) { _, _ in samples = []; currentCents = nil }
+        .onDisappear { controller.saveBendSession() }
+        .onChange(of: controller.reading) { _, reading in
+            let valid = !reading.isHeld && reading.clarity >= 0.55 && reading.rms >= reading.gate
+            let previous = session.phase
+            controller.bendSession.ingest(frequency: valid ? reading.rawFrequency : nil, time: reading.timestamp)
+            if previous != .completed && session.phase == .completed { controller.saveBendSession() }
+        }
     }
-    private func lockNote() {
-        guard let frequency = liveFrequency else { return }
-        baseFrequency = frequency
-        baseNote = NoteMath.nearestNote(forFrequency: frequency, referencePitch: controller.referencePitch)?.note
-        samples = []
-        currentCents = nil
+    private var statusText: String {
+        switch session.phase {
+        case .preparing: "Hold a steady note"
+        case .ready: "Ready to lock"
+        case .bending: "Bend toward target"
+        case .holding: session.reachedTarget ? "Target held · release" : "Hold at target"
+        case .releasing: "Return to starting pitch"
+        case .completed: session.reachedTarget ? "Attempt complete" : "Completed without target hold"
+        }
     }
-    private func update(_ reading: TunerReading) {
-        guard let baseFrequency else { return }
-        guard let frequency = liveFrequency else { currentCents = nil; return }
-        let cents = NoteMath.cents(from: frequency, to: baseFrequency)
-        guard cents.isFinite, abs(cents) < 1200 else { currentCents = nil; return }
-        currentCents = cents
-        samples.append((reading.timestamp, cents))
-        samples.removeAll { reading.timestamp - $0.time > 6 }
+    private func reset(_ target: Double) { controller.bendSession.reset(target: target); controller.saveBendSession() }
+    private func metric(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 5) { Text(title).font(.caption).foregroundStyle(.secondary); Text(value).font(.headline.monospacedDigit()) }.frame(maxWidth: .infinity, alignment: .leading)
     }
     private var chart: some View {
         Canvas { context, size in
-            let lower = -50.0, upper = max(targetCents + 100, 300)
-            func y(_ cents: Double) -> CGFloat { size.height - CGFloat((cents - lower) / (upper - lower)) * size.height }
-            let band = CGRect(x: 0, y: y(targetCents + 10), width: size.width, height: y(targetCents - 10) - y(targetCents + 10))
+            let left: CGFloat = 45, bottom: CGFloat = 24
+            let width = max(size.width - left - 8, 1), height = max(size.height - bottom - 8, 1)
+            let upper = max(session.targetCents + 100, 300)
+            func y(_ cents: Double) -> CGFloat { 8 + height * (1 - CGFloat(cents / upper)) }
+            let band = CGRect(x: left, y: y(session.targetCents + 10), width: width, height: y(session.targetCents - 10) - y(session.targetCents + 10))
             context.fill(Path(band), with: .color(TunerTheme.inTune.opacity(0.12)))
-            for value in [0.0, targetCents] {
-                var line = Path(); line.move(to: CGPoint(x: 0, y: y(value))); line.addLine(to: CGPoint(x: size.width, y: y(value)))
-                context.stroke(line, with: .color(value == 0 ? TunerTheme.hairline : TunerTheme.inTune.opacity(0.6)), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+            for value in stride(from: 0.0, through: upper, by: 100) {
+                var line = Path(); line.move(to: CGPoint(x: left, y: y(value))); line.addLine(to: CGPoint(x: left + width, y: y(value)))
+                context.stroke(line, with: .color(TunerTheme.hairline), lineWidth: 1)
+                context.draw(Text("\(Int(value))¢").font(.caption2).foregroundStyle(.secondary), at: CGPoint(x: left - 5, y: y(value)), anchor: .trailing)
             }
-            guard !samples.isEmpty else { return }
-            let end = max(controller.reading.timestamp, samples.last?.time ?? 0)
-            var path = Path()
-            var last: TimeInterval?
-            for sample in samples {
-                let point = CGPoint(x: size.width * CGFloat((sample.time - (end - 6)) / 6), y: y(min(max(sample.cents, lower), upper)))
-                if let last, sample.time - last < 0.2 { path.addLine(to: point) } else { path.move(to: point) }
-                last = sample.time
+            let end = session.phase == .completed ? (session.points.last?.time ?? 0) : max(session.points.last?.time ?? 0, controller.reading.timestamp)
+            let start = end - 6
+            for second in 0...3 {
+                let x = left + width * CGFloat(second) / 3
+                context.draw(Text("\(6 - second * 2)s ago").font(.caption2).foregroundStyle(.secondary), at: CGPoint(x: x, y: size.height - 7), anchor: .center)
+            }
+            var path = Path(); var last: Double?
+            for point in session.points where point.time >= start {
+                let position = CGPoint(x: left + width * CGFloat((point.time - start) / 6), y: y(min(max(point.cents, 0), upper)))
+                if let last, point.time - last < 0.2 { path.addLine(to: position) } else { path.move(to: position) }
+                last = point.time
             }
             context.stroke(path, with: .color(TunerTheme.accent), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
-        }.tunerInset()
-        .accessibilityLabel("Bend pitch history, target \(Int(targetCents)) cents")
+        }.tunerInset().accessibilityLabel("Bend pitch history, last six seconds")
     }
 }

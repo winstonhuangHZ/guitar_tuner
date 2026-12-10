@@ -66,6 +66,18 @@ public final class TunerController {
         }
     }
 
+    public var bendSession: BendSession = {
+        guard let data = UserDefaults.standard.data(forKey: "bendSession"),
+              let saved = try? JSONDecoder().decode(BendSession.self, from: data) else { return BendSession() }
+        return saved
+    }()
+
+    public func saveBendSession() {
+        if let data = try? JSONEncoder().encode(bendSession) {
+            UserDefaults.standard.set(data, forKey: "bendSession")
+        }
+    }
+
     public private(set) var status: Status = .idle
     public private(set) var reading: TunerReading = .idle
     public private(set) var permission: MicrophonePermissionStatus = .undetermined

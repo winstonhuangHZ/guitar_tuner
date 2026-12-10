@@ -4,6 +4,7 @@ let runner = CheckRunner()
 
 runNoteMathChecks(runner)
 runScaleChecks(runner)
+runBendSessionChecks(runner)
 runTuningPresetChecks(runner)
 runSignalMetricsChecks(runner)
 runPitchDetectorChecks(runner)
