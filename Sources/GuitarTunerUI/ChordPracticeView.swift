@@ -37,6 +37,9 @@ public struct ChordPracticeView: View {
     public var body: some View {
         ZStack {
             TunerTheme.background
+            #if os(macOS)
+            macLayout
+            #else
             ScrollView {
                 VStack(spacing: 16) {
                     header
@@ -56,6 +59,7 @@ public struct ChordPracticeView: View {
                 }
                 .padding(20).frame(maxWidth: 640).frame(maxWidth: .infinity)
             }
+            #endif
         }
         .task { await controller.start() }
         .task(id: searchKey) { await searchShapes() }
@@ -63,6 +67,52 @@ public struct ChordPracticeView: View {
         .onChange(of: controller.reading) { _, reading in updateStringCheck(reading) }
         .onDisappear { controller.practiceTarget = nil }
     }
+
+    #if os(macOS)
+    private var macLayout: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            header
+            HStack(spacing: 12) {
+                Picker("Root", selection: $selectedRoot) {
+                    ForEach(NoteName.allCases, id: \.self) { root in
+                        Text(root.sharpName).tag(root)
+                    }
+                }
+                .frame(maxWidth: 160)
+                Picker("Quality", selection: $selectedQuality) {
+                    ForEach(ChordQuality.allCases) { quality in
+                        Text(quality.displayName).tag(quality)
+                    }
+                }
+                .frame(maxWidth: 260)
+                Spacer()
+            }
+            if isSearching {
+                ProgressView("Finding shapes…")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if let voicing = selectedVoicing {
+                HStack(alignment: .top, spacing: 16) {
+                    diagramCard(voicing)
+                        .frame(maxWidth: .infinity)
+                    VStack(spacing: 16) {
+                        liveCard(voicing)
+                        stringCheckCard(voicing)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .frame(maxHeight: .infinity, alignment: .top)
+            } else {
+                Text(controller.preset.isChromatic
+                     ? "Select a tuning with fixed strings on the Tuner page to find chord shapes."
+                     : "No shape found within the current search limits. Try another chord or tuning.")
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+    #endif
 
     private var header: some View {
         HStack {
