@@ -81,7 +81,7 @@ public struct AppView: View {
             case .metronome:
                 MetronomeView(controller: controller)
             case .practice:
-                PracticeProgressView(controller: controller)
+                PracticeToolsView(controller: controller)
             }
         }
         .tint(TunerTheme.accent)

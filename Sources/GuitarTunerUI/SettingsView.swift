@@ -75,6 +75,14 @@ public struct SettingsView: View {
                 .labelsHidden()
             }
 
+            HStack {
+                Text("Noise rejection")
+                Slider(value: $controller.noiseRejection, in: 2...8, step: 0.5)
+                Text(controller.noiseRejection, format: .number.precision(.fractionLength(1)))
+                    .monospacedDigit()
+            }
+            Text("Increase to ignore more room noise; decrease if quiet notes are missed.")
+                .font(.caption).foregroundStyle(.secondary)
             Text("Switching device restarts the audio engine, because the hardware format changes with it.")
                 .font(.caption2)
                 .foregroundStyle(.tertiary)

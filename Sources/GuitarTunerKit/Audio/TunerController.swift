@@ -57,6 +57,15 @@ public final class TunerController {
 
     // MARK: - Observable state
 
+    /// Higher values reject more background noise, but may miss quiet notes.
+    public var noiseRejection: Double = UserDefaults.standard.object(forKey: "noiseRejection") as? Double ?? 4.5 {
+        didSet {
+            let value = min(max(noiseRejection, 2), 8)
+            UserDefaults.standard.set(value, forKey: "noiseRejection")
+            pipeline.setNoiseGateMultiplier(value)
+        }
+    }
+
     public private(set) var status: Status = .idle
     public private(set) var reading: TunerReading = .idle
     public private(set) var permission: MicrophonePermissionStatus = .undetermined
@@ -262,6 +271,7 @@ public final class TunerController {
         self.selectedInputDeviceID = settings.inputDeviceID
         self.activeProfile = AnalysisProfile.make(inputMode: .microphone, selection: selection)
         self.pipeline = AnalysisPipeline(ringBuffer: ringBuffer, selection: selection)
+        self.pipeline.setNoiseGateMultiplier(noiseRejection)
         self.metronomePattern = MetronomePattern.pattern(id: settings.metronomePatternID) ?? .commonTime
         self.metronomeTempo = settings.metronomeTempo
         self.metronomeAccentsEnabled = settings.metronomeAccentsEnabled

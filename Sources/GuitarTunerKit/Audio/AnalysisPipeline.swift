@@ -93,6 +93,12 @@ final class AnalysisPipeline: @unchecked Sendable {
         }
     }
 
+    func setNoiseGateMultiplier(_ multiplier: Double) {
+        queue.async { [weak self] in
+            self?.noiseFloor.multiplier = min(max(multiplier, 2), 8)
+        }
+    }
+
     /// Keeps the spectrum display centred on the band that matters for this tuning.
     func updateSpectrumFrequencyRange(min: Double, max: Double) {
         queue.async { [weak self] in
