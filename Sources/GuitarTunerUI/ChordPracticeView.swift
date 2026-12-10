@@ -48,7 +48,7 @@ public struct ChordPracticeView: View {
                         ProgressView("Finding shapes…").tunerCard()
                     } else if let voicing = selectedVoicing {
                         diagramCard(voicing)
-                        liveCard(voicing)
+                        LiveChordCard(controller: controller, voicing: voicing)
                         stringCheckCard(voicing)
                     } else {
                         Text(controller.preset.isChromatic
@@ -64,7 +64,7 @@ public struct ChordPracticeView: View {
         .task { await controller.start() }
         .task(id: searchKey) { await searchShapes() }
         .onChange(of: selectedIndex) { _, _ in selectShape() }
-        .onChange(of: controller.reading) { _, reading in updateStringCheck(reading) }
+        .modifier(StringCheckObserver(controller: controller, onReading: updateStringCheck))
         .onDisappear { controller.practiceTarget = nil }
     }
 
@@ -95,7 +95,7 @@ public struct ChordPracticeView: View {
                     diagramCard(voicing)
                         .frame(maxWidth: .infinity)
                     VStack(spacing: 16) {
-                        liveCard(voicing)
+                        LiveChordCard(controller: controller, voicing: voicing)
                         stringCheckCard(voicing)
                     }
                     .frame(maxWidth: .infinity)
@@ -191,27 +191,6 @@ public struct ChordPracticeView: View {
         }.tunerCard()
     }
 
-    private func liveCard(_ voicing: ChordVoicing) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Notes heard in the chord").tunerSectionTitle()
-                Spacer()
-                if let detection = controller.chordDetection.best {
-                    Text("\(detection.name) · \(Int((controller.chordDetection.confidence * 100).rounded()))%")
-                        .font(.caption.monospacedDigit())
-                } else { Text("Listening…").font(.caption).foregroundStyle(.secondary) }
-            }
-            ChromaBarView(chroma: controller.chroma, expectedPitchClasses: voicing.pitchClasses)
-            if let evaluation = controller.chordEvaluation {
-                Text(evaluation.summary).font(.callout)
-            } else {
-                Text("Strum the chord and let it ring.").font(.callout).foregroundStyle(.secondary)
-            }
-            Text("This detects note names across the chord, not which string played them. Harmonics and room noise can affect the result.")
-                .font(.caption).foregroundStyle(.secondary)
-        }.tunerCard()
-    }
-
     private func stringCheckCard(_ voicing: ChordVoicing) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Check one string").tunerSectionTitle()
@@ -293,6 +272,43 @@ public struct ChordPracticeView: View {
         guard checkReady, !reading.isHeld, reading.clarity >= 0.55, let frequency = reading.frequency,
               frequency.isFinite, frequency > 0 else { return }
         checkedPitch = frequency
+    }
+}
+
+/// Limits rapid chroma updates to the listening card instead of rebuilding the chord library.
+private struct LiveChordCard: View {
+    var controller: TunerController
+    var voicing: ChordVoicing
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Notes heard in the chord").tunerSectionTitle()
+                Spacer()
+                if let detection = controller.chordDetection.best {
+                    Text("\(detection.name) · \(Int((controller.chordDetection.confidence * 100).rounded()))%")
+                        .font(.caption.monospacedDigit())
+                } else { Text("Listening…").font(.caption).foregroundStyle(.secondary) }
+            }
+            ChromaBarView(chroma: controller.chroma, expectedPitchClasses: voicing.pitchClasses)
+            if let evaluation = controller.chordEvaluation {
+                Text(evaluation.summary).font(.callout)
+            } else {
+                Text("Strum the chord and let it ring.").font(.callout).foregroundStyle(.secondary)
+            }
+            Text("This detects note names across the chord, not which string played them. Harmonics and room noise can affect the result.")
+                .font(.caption).foregroundStyle(.secondary)
+        }.tunerCard()
+    }
+}
+
+/// Observes pitch separately so the chord diagram is not recomputed on every frame.
+private struct StringCheckObserver: ViewModifier {
+    var controller: TunerController
+    var onReading: (TunerReading) -> Void
+
+    func body(content: Content) -> some View {
+        content.onChange(of: controller.reading) { _, reading in onReading(reading) }
     }
 }
 

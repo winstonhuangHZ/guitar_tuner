@@ -22,3 +22,10 @@ build/
 # Editors
 .vscode/
 .idea/
+
+# Large benchmark source archives and generated outputs
+/data/Guitar-TECHS/
+
+# Python benchmark caches
+__pycache__/
+*.pyc

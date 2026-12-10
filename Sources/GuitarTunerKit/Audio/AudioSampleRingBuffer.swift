@@ -56,6 +56,18 @@ public final class AudioSampleRingBuffer: @unchecked Sendable {
         defer { lock.unlock() }
 
         let count = samples.count
+        // A single input block can exceed the ring's capacity. Only its newest
+        // capacity samples can be retained; copying the entire block would overflow.
+        if count >= storage.count {
+            let capacity = storage.count
+            storage.withUnsafeMutableBufferPointer { destination in
+                guard let base = destination.baseAddress else { return }
+                base.update(from: source.advanced(by: count - capacity), count: capacity)
+            }
+            writeIndex = 0
+            filledCount = capacity
+            return true
+        }
         storage.withUnsafeMutableBufferPointer { destination in
             guard let base = destination.baseAddress, destination.count > 0 else { return }
             let firstChunk = min(count, destination.count - writeIndex)

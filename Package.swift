@@ -12,6 +12,7 @@ let package = Package(
         .library(name: "GuitarTunerUI", targets: ["GuitarTunerUI"]),
         .executable(name: "GuitarTunerMac", targets: ["GuitarTunerMac"]),
         .executable(name: "GuitarTunerChecks", targets: ["GuitarTunerChecks"]),
+        .executable(name: "GuitarTunerBenchmark", targets: ["GuitarTunerBenchmark"]),
     ],
     targets: [
         // DSP + audio capture. No UI, fully testable on the command line.
@@ -27,5 +28,6 @@ let package = Package(
         // Plain Swift on purpose — XCTest / swift-testing only ship with a full Xcode
         // installation, and the DSP has to be verifiable with the command line tools too.
         .executableTarget(name: "GuitarTunerChecks", dependencies: ["GuitarTunerKit"]),
+        .executableTarget(name: "GuitarTunerBenchmark", dependencies: ["GuitarTunerKit"]),
     ]
 )

@@ -47,9 +47,11 @@ public struct ChromaProfile: Sendable, Equatable {
     public func bassWeight(ofPitchClass pitchClass: Int, belowMIDINote limit: Int) -> Double {
         let target = ((pitchClass % 12) + 12) % 12
         var best = 0.0
-        for midi in firstMIDINote...min(limit, firstMIDINote + noteStrengths.count - 1) {
+        for (index, strength) in noteStrengths.enumerated() {
+            let (midi, overflow) = firstMIDINote.addingReportingOverflow(index)
+            guard !overflow, midi <= limit else { break }
             guard ((midi % 12) + 12) % 12 == target else { continue }
-            best = max(best, strength(ofMIDINote: midi))
+            best = max(best, strength)
         }
         return best
     }

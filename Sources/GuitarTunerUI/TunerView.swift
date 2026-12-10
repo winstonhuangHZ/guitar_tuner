@@ -32,7 +32,7 @@ public struct TunerView: View {
                     if let message = statusMessage {
                         statusBanner(message)
                     }
-                    gauge
+                    TunerLiveGauge(controller: controller)
                     if let suggestion = controller.suggestedString {
                         HStack {
                             Text("Are you tuning \(suggestion.detailedName)?")
@@ -42,7 +42,7 @@ public struct TunerView: View {
                         .font(.caption)
                         .tunerCard()
                     }
-                    primaryButton
+                    TunerPrimaryButton(controller: controller)
                     StringPickerView(
                         preset: controller.preset,
                         selection: controller.stringSelection,
@@ -120,14 +120,8 @@ public struct TunerView: View {
             }
             if let message = statusMessage { statusBanner(message) }
             HStack(alignment: .top, spacing: 18) {
-                VStack(spacing: 12) {
-                    gauge.frame(maxHeight: 310)
-                    if let suggestion = controller.suggestedString {
-                        HStack { Text("Tuning \(suggestion.detailedName)?"); Spacer(); Button("Select") { controller.stringSelection = .locked(suggestion.id) } }.font(.caption)
-                    }
-                    primaryButton
-                    StringPickerView(preset: controller.preset, selection: controller.stringSelection, referencePitch: controller.referencePitch, detectedStringID: controller.reading.target?.kind.string?.id, onSelect: { controller.stringSelection = $0 }).tunerCard()
-                }.frame(maxWidth: .infinity)
+                MacLiveTunerPanel(controller: controller)
+                    .frame(maxWidth: .infinity)
                 TunerControlsView(controller: controller).tunerCard().frame(maxWidth: .infinity)
             }
             .frame(maxHeight: .infinity, alignment: .top)
@@ -188,63 +182,6 @@ public struct TunerView: View {
         case .permissionDenied: "No access"
         case .failed: "Error"
         }
-    }
-
-    private var gauge: some View {
-        TunerGaugeView(
-            reading: controller.reading,
-            target: controller.displayTarget,
-            toleranceCents: controller.inTuneToleranceCents,
-            isActive: controller.isRunning
-        )
-        .padding(.horizontal, 10)
-        .padding(.vertical, 14)
-        .frame(maxWidth: 340)
-        .frame(maxWidth: .infinity)
-        .background(
-            RadialGradient(
-                colors: [
-                    TunerTheme.color(for: controller.reading.direction).opacity(controller.reading.isInTune ? 0.16 : 0.05),
-                    .clear,
-                ],
-                center: .center,
-                startRadius: 20,
-                endRadius: 260
-            )
-        )
-    }
-
-    private var primaryButton: some View {
-        Button {
-            Task { await controller.toggle() }
-        } label: {
-            HStack(spacing: 8) {
-                if controller.status == .requestingPermission {
-                    ProgressView()
-                        .controlSize(.small)
-                } else {
-                    Image(systemName: controller.isRunning ? "stop.fill" : "waveform")
-                }
-                Text(controller.isRunning ? "Stop listening" : "Start tuning")
-                    .fontWeight(.semibold)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 12)
-            .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(controller.isRunning ? TunerTheme.surface : TunerTheme.accent)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(
-                        controller.isRunning ? TunerTheme.hairline : Color.clear,
-                        lineWidth: 1
-                    )
-            )
-            .foregroundStyle(controller.isRunning ? Color.primary : TunerTheme.onAccent)
-        }
-        .buttonStyle(.plain)
-        .keyboardShortcut(.space, modifiers: [])
     }
 
     private var historyCard: some View {
@@ -375,4 +312,93 @@ private extension PitchTarget.Kind {
         if case let .string(value) = self { return value }
         return nil
     }
+}
+
+/// The live readings stay in this panel, leaving the settings form outside their update path.
+#if os(macOS)
+private struct MacLiveTunerPanel: View {
+    var controller: TunerController
+    var body: some View {
+        VStack(spacing: 12) {
+            TunerLiveGauge(controller: controller).frame(maxHeight: 310)
+            if let suggestion = controller.suggestedString {
+                HStack {
+                    Text("Tuning \(suggestion.detailedName)?")
+                    Spacer()
+                    Button("Select") { controller.stringSelection = .locked(suggestion.id) }
+                }.font(.caption)
+            }
+            TunerPrimaryButton(controller: controller)
+            StringPickerView(preset: controller.preset, selection: controller.stringSelection,
+                             referencePitch: controller.referencePitch,
+                             detectedStringID: controller.reading.target?.kind.string?.id,
+                             onSelect: { controller.stringSelection = $0 }).tunerCard()
+        }
+    }
+}
+#endif
+
+private struct TunerLiveGauge: View {
+    var controller: TunerController
+    var body: some View {
+        TunerGaugeView(
+            reading: controller.reading,
+            target: controller.displayTarget,
+            toleranceCents: controller.inTuneToleranceCents,
+            isActive: controller.isRunning
+        )
+        .padding(.horizontal, 10)
+        .padding(.vertical, 14)
+        .frame(maxWidth: 340)
+        .frame(maxWidth: .infinity)
+        .background(
+            RadialGradient(
+                colors: [
+                    TunerTheme.color(for: controller.reading.direction).opacity(controller.reading.isInTune ? 0.16 : 0.05),
+                    .clear,
+                ],
+                center: .center,
+                startRadius: 20,
+                endRadius: 260
+            )
+        )
+    }
+
+}
+
+private struct TunerPrimaryButton: View {
+    var controller: TunerController
+    var body: some View {
+        Button {
+            Task { await controller.toggle() }
+        } label: {
+            HStack(spacing: 8) {
+                if controller.status == .requestingPermission {
+                    ProgressView()
+                        .controlSize(.small)
+                } else {
+                    Image(systemName: controller.isRunning ? "stop.fill" : "waveform")
+                }
+                Text(controller.isRunning ? "Stop listening" : "Start tuning")
+                    .fontWeight(.semibold)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(controller.isRunning ? TunerTheme.surface : TunerTheme.accent)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(
+                        controller.isRunning ? TunerTheme.hairline : Color.clear,
+                        lineWidth: 1
+                    )
+            )
+            .foregroundStyle(controller.isRunning ? Color.primary : TunerTheme.onAccent)
+        }
+        .buttonStyle(.plain)
+        .keyboardShortcut(.space, modifiers: [])
+    }
+
 }

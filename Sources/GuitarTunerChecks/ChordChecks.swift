@@ -53,6 +53,12 @@ private func detect(
 
 func runChordChecks(_ runner: CheckRunner) {
     runner.group("Chord library")
+    let emptyProfile = ChromaProfile()
+    runner.near(emptyProfile.bassWeight(ofPitchClass: 0, belowMIDINote: 35), 0, accuracy: 0, "empty bass range")
+    runner.near(emptyProfile.bassWeight(ofPitchClass: 0, belowMIDINote: 48), 0, accuracy: 0, "empty note strengths")
+    let bassProfile = ChromaProfile(noteStrengths: [0.2, 0.7, 0.4], firstMIDINote: 36, isSilent: false)
+    runner.near(bassProfile.bassWeight(ofPitchClass: 0, belowMIDINote: 35), 0, accuracy: 0, "bass limit below range")
+    runner.near(bassProfile.bassWeight(ofPitchClass: 1, belowMIDINote: 38), 0.7, accuracy: 1e-12, "bass weight in range")
 
     runner.greater(ChordLibrary.guitar.count, 40, "library size")
     for voicing in ChordLibrary.guitar {
