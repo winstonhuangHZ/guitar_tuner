@@ -75,7 +75,7 @@ public struct AppView: View {
             case .tuner:
                 TunerView(controller: controller)
             case .chords:
-                ChordPracticeView(controller: controller)
+                ChordToolsView(controller: controller)
             case .fretboard:
                 FretboardView(controller: controller)
             case .metronome:

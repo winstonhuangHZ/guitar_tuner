@@ -16,8 +16,8 @@ struct FretboardView: View {
             TunerTheme.background
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    Text("Scales & fretboard").font(.title2.weight(.semibold))
-                    Text("Explore scale tones across the neck.").foregroundStyle(.secondary)
+                    Text("Fretboard").font(.title2.weight(.semibold))
+                    Text("\(controller.preset.name) · \(controller.capoFret == 0 ? "No capo" : "Capo \(controller.capoFret)")").foregroundStyle(.secondary)
                     HStack {
                         Picker("Root", selection: $root) {
                             ForEach(NoteName.allCases, id: \.self) { note in
@@ -41,12 +41,16 @@ struct FretboardView: View {
                                     Text("Degrees").tag(true)
                                 }.pickerStyle(.segmented).frame(maxWidth: 180)
                             }
-                            Text("\(controller.preset.name)\(controller.capoFret > 0 ? " · Capo \(controller.capoFret)" : "") · frets relative to capo")
-                                .font(.caption).foregroundStyle(.secondary)
+                            Text(scale.intervals.compactMap { NoteName(rawValue: (root.rawValue + $0) % 12)?.sharpName }.joined(separator: " · "))
+                                .font(.subheadline).foregroundStyle(.secondary)
+                            if controller.capoFret > 0 {
+                                Text("Frets are relative to the capo; notes show sounding pitch.")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
                             ScrollView(.horizontal) { board }
                             HStack(spacing: 14) {
-                                Label("Root", systemImage: "circle.fill").foregroundStyle(TunerTheme.accent)
-                                Label("Scale tone", systemImage: "circle.fill").foregroundStyle(TunerTheme.flat)
+                                Label("Root", systemImage: "circle.fill").foregroundStyle(Color.black.opacity(0.85))
+                                Label("Scale tone", systemImage: "circle.fill").foregroundStyle(Color.gray)
                             }.font(.caption)
                             Text(selected ?? "Select a scale tone to hear it and see its sounding pitch.")
                                 .font(.caption).foregroundStyle(.secondary)
@@ -80,22 +84,22 @@ struct FretboardView: View {
                         let interval = scale.interval(for: note, root: root)
                         ZStack {
                             if fret > 0 {
-                                Rectangle().fill(Color(red: 0.35, green: 0.24, blue: 0.17))
-                                Rectangle().fill(Color.white.opacity(0.30))
+                                Rectangle().fill(Color.white)
+                                Rectangle().fill(Color.black.opacity(0.13))
                                     .frame(width: 2).frame(maxWidth: .infinity, alignment: .trailing)
                                 if index == strings.count / 2 && [3, 5, 7, 9, 12, 15, 17, 19, 21, 24].contains(fret) {
                                     HStack(spacing: 5) {
-                                        Circle().fill(Color.white.opacity(0.22)).frame(width: 6, height: 6)
+                                        Circle().fill(Color.black.opacity(0.18)).frame(width: 6, height: 6)
                                         if fret == 12 || fret == 24 {
-                                            Circle().fill(Color.white.opacity(0.22)).frame(width: 6, height: 6)
+                                            Circle().fill(Color.black.opacity(0.18)).frame(width: 6, height: 6)
                                         }
                                     }
                                 }
                             } else {
-                                Rectangle().fill(Color(white: 0.83)).frame(width: 4)
+                                Rectangle().fill(Color.black.opacity(0.6)).frame(width: 4)
                                     .frame(maxWidth: .infinity, alignment: .trailing)
                             }
-                            Rectangle().fill(fret == 0 ? Color.black.opacity(0.3) : Color.white.opacity(0.65))
+                            Rectangle().fill(Color.black.opacity(0.35))
                                 .frame(height: 1 + CGFloat(index) * 0.35)
                             if let interval {
                                 Button {
@@ -104,9 +108,10 @@ struct FretboardView: View {
                                 } label: {
                                     Text(showDegrees ? GuitarScale.degree(interval) : note.name.sharpName)
                                         .font(.caption.weight(.semibold))
-                                        .foregroundStyle(.white)
+                                        .foregroundStyle(interval == 0 ? Color.white : Color.black.opacity(0.75))
                                         .frame(width: 32, height: 32)
-                                        .background(interval == 0 ? TunerTheme.accent : TunerTheme.flat, in: Circle())
+                                        .background(interval == 0 ? Color.black.opacity(0.88) : Color(white: 0.90), in: Circle())
+                                        .overlay(Circle().strokeBorder(interval == 0 ? Color.clear : Color.black.opacity(0.22), lineWidth: 1))
                                         .frame(width: 44, height: 44)
                                 }.buttonStyle(.plain)
                                     .accessibilityLabel("String \(index + 1), fret \(fret), \(note.description()), degree \(GuitarScale.degree(interval))")
