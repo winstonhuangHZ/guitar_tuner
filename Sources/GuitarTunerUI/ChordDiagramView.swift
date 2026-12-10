@@ -28,36 +28,51 @@ public struct ChordDiagramView: View {
         self.barres = barres
     }
 
-    private let topInset: CGFloat = 26
-    private let labelHeight: CGFloat = 20
+    private let topInset: CGFloat = 30
+    private let sideInset: CGFloat = 28
+    private let labelHeight: CGFloat = 26
     private var stringCount: Int { voicing.frets.count }
     private var fretCount: Int { 5 }
 
     public var body: some View {
-        GeometryReader { proxy in
-            Canvas { context, size in
-                draw(in: context, size: size)
-            }
+        Canvas { context, size in
+            draw(in: context, size: size)
         }
-        .aspectRatio(CGFloat(stringCount) / CGFloat(fretCount + 1) * 1.35, contentMode: .fit)
+        .aspectRatio(0.85, contentMode: .fit)
         .frame(maxWidth: 240)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityDescription)
+    }
+
+    private var accessibilityDescription: String {
+        let strings = voicing.frets.enumerated().map { index, fret in
+            let position: String
+            if let fret {
+                position = fret == 0 ? "open" : "fret \(fret)"
+            } else {
+                position = "muted"
+            }
+            return "string \(stringCount - index), \(position)"
+        }.joined(separator: ", ")
+        return "\(voicing.detailedName), \(strings)"
     }
 
     private func draw(in context: GraphicsContext, size: CGSize) {
-        let gridWidth = size.width
+        let gridWidth = size.width - sideInset * 2
         let gridHeight = size.height - topInset - labelHeight
         guard gridWidth > 0, gridHeight > 0, stringCount > 1 else { return }
 
         let spacing = gridWidth / CGFloat(stringCount - 1)
         let fretHeight = gridHeight / CGFloat(fretCount)
         let nutY = topInset
+        let left = sideInset
 
         // Frets.
         for fret in 0...fretCount {
             let y = nutY + CGFloat(fret) * fretHeight
             var line = Path()
-            line.move(to: CGPoint(x: 0, y: y))
-            line.addLine(to: CGPoint(x: gridWidth, y: y))
+            line.move(to: CGPoint(x: left, y: y))
+            line.addLine(to: CGPoint(x: left + gridWidth, y: y))
             let isNut = fret == 0 && voicing.baseFret <= 1
             context.stroke(
                 line,
@@ -68,7 +83,7 @@ public struct ChordDiagramView: View {
 
         // Strings.
         for string in 0..<stringCount {
-            let x = CGFloat(string) * spacing
+            let x = left + CGFloat(string) * spacing
             var line = Path()
             line.move(to: CGPoint(x: x, y: nutY))
             line.addLine(to: CGPoint(x: x, y: nutY + gridHeight))
@@ -77,10 +92,10 @@ public struct ChordDiagramView: View {
 
         // Base fret marker, e.g. "3fr".
         if voicing.baseFret > 1 {
-            let text = Text("\(voicing.baseFret)fr")
+            let text = Text("\(voicing.baseFret)")
                 .font(.system(size: 10, weight: .medium, design: .rounded))
                 .foregroundStyle(Color.black.opacity(0.5))
-            context.draw(text, at: CGPoint(x: gridWidth + 14, y: nutY + fretHeight / 2), anchor: .center)
+            context.draw(text, at: CGPoint(x: left - 12, y: nutY + fretHeight / 2), anchor: .center)
         }
 
         // Draw the finger's span behind the individual notes.
@@ -89,15 +104,15 @@ public struct ChordDiagramView: View {
             guard (1...fretCount).contains(relativeFret) else { continue }
             let y = nutY + (CGFloat(relativeFret) - 0.5) * fretHeight
             var path = Path()
-            path.move(to: CGPoint(x: CGFloat(barre.firstString) * spacing, y: y))
-            path.addLine(to: CGPoint(x: CGFloat(barre.lastString) * spacing, y: y))
+            path.move(to: CGPoint(x: left + CGFloat(barre.firstString) * spacing, y: y))
+            path.addLine(to: CGPoint(x: left + CGFloat(barre.lastString) * spacing, y: y))
             context.stroke(path, with: .color(Color.black.opacity(0.78)),
                            style: StrokeStyle(lineWidth: min(spacing, fretHeight) * 0.58, lineCap: .round))
         }
 
         // Dots, open and muted markers.
         for (index, fret) in voicing.frets.enumerated() {
-            let x = CGFloat(index) * spacing
+            let x = left + CGFloat(index) * spacing
             let verdict = index < stringVerdicts.count ? stringVerdicts[index] : nil
             let tone = color(for: verdict)
 
@@ -121,7 +136,8 @@ public struct ChordDiagramView: View {
 
             let relativeFret = fret - voicing.baseFret + 1
             let y = nutY + (CGFloat(relativeFret) - 0.5) * fretHeight
-            let radius = min(spacing, fretHeight) * 0.34
+            guard (1...fretCount).contains(relativeFret) else { continue }
+            let radius = min(spacing, fretHeight) * 0.31
             let dot = CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)
             context.fill(Path(ellipseIn: dot), with: .color(tone))
 
@@ -138,7 +154,7 @@ public struct ChordDiagramView: View {
 
         // String labels under the grid.
         for index in 0..<stringCount {
-            let x = CGFloat(index) * spacing
+            let x = left + CGFloat(index) * spacing
             guard let note = voicing.note(forStringIndex: index) else {
                 context.draw(
                     Text("—")
@@ -151,7 +167,7 @@ public struct ChordDiagramView: View {
             }
             context.draw(
                 Text(note.description())
-                    .font(.system(size: 9, design: .rounded))
+                    .font(.system(size: 10, weight: .medium, design: .rounded))
                     .foregroundStyle(Color.black.opacity(0.45)),
                 at: CGPoint(x: x, y: size.height - labelHeight / 2),
                 anchor: .center
