@@ -9,6 +9,10 @@ struct FretboardView: View {
     @State private var showDegrees = false
     @State private var selected: String?
     @State private var upperFrets = false
+    private let rootColor = Color(red: 0.38, green: 0.19, blue: 0.10)
+    private let toneColor = Color(red: 0.88, green: 0.78, blue: 0.67)
+    private let boardColor = Color(red: 0.97, green: 0.94, blue: 0.90)
+    private let lineColor = Color(red: 0.38, green: 0.27, blue: 0.20)
     private var frets: ClosedRange<Int> { upperFrets ? 13...24 : 0...12 }
 
     // Consecutive equal-tempered fret spaces shrink by the twelfth root of two.
@@ -65,8 +69,8 @@ struct FretboardView: View {
                                 .font(.caption).foregroundStyle(.secondary)
                             ScrollView(.horizontal) { board }
                             HStack(spacing: 14) {
-                                Label("Root", systemImage: "circle.fill").foregroundStyle(Color.black.opacity(0.85))
-                                Label("Scale tone", systemImage: "circle.fill").foregroundStyle(Color.gray)
+                                Label("Root", systemImage: "circle.fill").foregroundStyle(rootColor)
+                                Label("Scale tone", systemImage: "circle.fill").foregroundStyle(Color(red: 0.58, green: 0.40, blue: 0.28))
                             }.font(.caption)
                             Text(selected ?? "Select a scale tone to hear it and see its sounding pitch.")
                                 .font(.caption).foregroundStyle(.secondary)
@@ -100,22 +104,22 @@ struct FretboardView: View {
                         let interval = scale.interval(for: note, root: root)
                         ZStack {
                             if fret > 0 {
-                                Rectangle().fill(Color.white)
-                                Rectangle().fill(Color.black.opacity(0.13))
+                                Rectangle().fill(boardColor)
+                                Rectangle().fill(lineColor.opacity(0.25))
                                     .frame(width: 2).frame(maxWidth: .infinity, alignment: .trailing)
                                 if index == strings.count / 2 && [3, 5, 7, 9, 12, 15, 17, 19, 21, 24].contains(fret) {
                                     HStack(spacing: 5) {
-                                        Circle().fill(Color.black.opacity(0.18)).frame(width: 6, height: 6)
+                                        Circle().fill(lineColor.opacity(0.25)).frame(width: 6, height: 6)
                                         if fret == 12 || fret == 24 {
-                                            Circle().fill(Color.black.opacity(0.18)).frame(width: 6, height: 6)
+                                            Circle().fill(lineColor.opacity(0.25)).frame(width: 6, height: 6)
                                         }
                                     }
                                 }
                             } else {
-                                Rectangle().fill(Color.black.opacity(0.6)).frame(width: 4)
+                                Rectangle().fill(lineColor.opacity(0.8)).frame(width: 4)
                                     .frame(maxWidth: .infinity, alignment: .trailing)
                             }
-                            Rectangle().fill(Color.black.opacity(0.35))
+                            Rectangle().fill(lineColor.opacity(0.55))
                                 .frame(height: 1 + CGFloat(index) * 0.35)
                             if let interval {
                                 Button {
@@ -126,10 +130,10 @@ struct FretboardView: View {
                                         .font(.caption.weight(.semibold))
                                         .lineLimit(1)
                                         .minimumScaleFactor(0.65)
-                                        .foregroundStyle(interval == 0 ? Color.white : Color.black.opacity(0.75))
+                                        .foregroundStyle(interval == 0 ? Color.white : rootColor)
                                         .frame(width: min(32, fretWidth(fret) - 2), height: min(32, fretWidth(fret) - 2))
-                                        .background(interval == 0 ? Color.black.opacity(0.88) : Color(white: 0.90), in: Circle())
-                                        .overlay(Circle().strokeBorder(interval == 0 ? Color.clear : Color.black.opacity(0.22), lineWidth: 1))
+                                        .background(interval == 0 ? rootColor : toneColor, in: Circle())
+                                        .overlay(Circle().strokeBorder(interval == 0 ? Color.clear : lineColor.opacity(0.35), lineWidth: 1))
                                         .frame(width: fretWidth(fret), height: 44)
                                 }.buttonStyle(.plain)
                                     .accessibilityLabel("String \(index + 1), fret \(fret), \(note.description()), degree \(GuitarScale.degree(interval))")
