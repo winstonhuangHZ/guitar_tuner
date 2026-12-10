@@ -3,6 +3,7 @@ import Foundation
 let runner = CheckRunner()
 
 runNoteMathChecks(runner)
+runScaleChecks(runner)
 runTuningPresetChecks(runner)
 runSignalMetricsChecks(runner)
 runPitchDetectorChecks(runner)

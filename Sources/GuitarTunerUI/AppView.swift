@@ -7,6 +7,7 @@ public struct AppView: View {
     public enum Mode: String, CaseIterable, Identifiable {
         case tuner
         case chords
+        case fretboard
         case metronome
         case practice
 
@@ -16,6 +17,7 @@ public struct AppView: View {
             switch self {
             case .tuner: "Tuner"
             case .chords: "Chords"
+            case .fretboard: "Scales"
             case .metronome: "Metronome"
             case .practice: "Practice"
             }
@@ -25,6 +27,7 @@ public struct AppView: View {
             switch self {
             case .tuner: "tuningfork"
             case .chords: "guitars"
+            case .fretboard: "music.note.list"
             case .metronome: "metronome"
             case .practice: "chart.line.uptrend.xyaxis"
             }
@@ -73,6 +76,8 @@ public struct AppView: View {
                 TunerView(controller: controller)
             case .chords:
                 ChordPracticeView(controller: controller)
+            case .fretboard:
+                FretboardView(controller: controller)
             case .metronome:
                 MetronomeView(controller: controller)
             case .practice:
