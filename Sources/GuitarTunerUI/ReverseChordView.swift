@@ -24,16 +24,16 @@ struct ReverseChordView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         Text("\(controller.preset.name)\(controller.capoFret > 0 ? " · Capo \(controller.capoFret)" : "") · frets relative to capo")
                             .font(.caption).foregroundStyle(.secondary)
-                        ScrollView(.horizontal) {
-                            HStack(spacing: 10) {
-                                ForEach(Array(strings.enumerated()), id: \.offset) { index, string in
-                                    VStack(spacing: 6) {
-                                        Text(Note(midiNumber: string.midiNumber).description()).font(.caption)
-                                        Picker("String \(strings.count - index)", selection: binding(for: index)) {
-                                            Text("X").tag(-1)
-                                            ForEach(0...24, id: \.self) { fret in Text("\(fret)").tag(fret) }
-                                        }.labelsHidden().frame(width: 68)
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 80), spacing: 10)], spacing: 12) {
+                            ForEach(Array(strings.enumerated()), id: \.offset) { index, string in
+                                VStack(spacing: 6) {
+                                    Text(Note(midiNumber: string.midiNumber).description()).font(.caption)
+                                    Picker("String \(strings.count - index)", selection: binding(for: index)) {
+                                        Text("X").tag(-1)
+                                        ForEach(0...24, id: \.self) { fret in Text("\(fret)").tag(fret) }
                                     }
+                                    .labelsHidden()
+                                    .frame(maxWidth: .infinity)
                                 }
                             }
                         }

@@ -8,13 +8,14 @@ struct FretboardView: View {
     @State private var scale: GuitarScale = .minorPentatonic
     @State private var showDegrees = false
     @State private var selected: String?
-    private let frets = 0...24
+    @State private var upperFrets = false
+    private var frets: ClosedRange<Int> { upperFrets ? 13...24 : 0...12 }
 
     // Consecutive equal-tempered fret spaces shrink by the twelfth root of two.
-    // The scale is enlarged so the highest frets remain practical touch targets.
+    // Each range is scaled independently so both octaves remain readable.
     private func fretWidth(_ fret: Int) -> CGFloat {
         guard fret > 0 else { return 44 }
-        return 160 * pow(2.0, -CGFloat(fret - 1) / 12.0)
+        return (upperFrets ? 96 : 48) * pow(2.0, -CGFloat(fret - 1) / 12.0)
     }
     private var strings: [InstrumentString] { controller.preset.strings(capoFret: controller.capoFret).reversed() }
 
@@ -54,7 +55,13 @@ struct FretboardView: View {
                                 Text("Frets are relative to the capo; notes show sounding pitch.")
                                     .font(.caption).foregroundStyle(.secondary)
                             }
-                            Text("Scroll to explore all 24 frets")
+                            Picker("Fret range", selection: $upperFrets) {
+                                Text("0–12").tag(false)
+                                Text("13–24").tag(true)
+                            }
+                            .pickerStyle(.segmented)
+                            .frame(maxWidth: 200)
+                            Text("Each range is scaled to fit; fret spacing remains proportional.")
                                 .font(.caption).foregroundStyle(.secondary)
                             ScrollView(.horizontal) { board }
                             HStack(spacing: 14) {
@@ -117,8 +124,10 @@ struct FretboardView: View {
                                 } label: {
                                     Text(showDegrees ? GuitarScale.degree(interval) : note.name.sharpName)
                                         .font(.caption.weight(.semibold))
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.65)
                                         .foregroundStyle(interval == 0 ? Color.white : Color.black.opacity(0.75))
-                                        .frame(width: 32, height: 32)
+                                        .frame(width: min(32, fretWidth(fret) - 2), height: min(32, fretWidth(fret) - 2))
                                         .background(interval == 0 ? Color.black.opacity(0.88) : Color(white: 0.90), in: Circle())
                                         .overlay(Circle().strokeBorder(interval == 0 ? Color.clear : Color.black.opacity(0.22), lineWidth: 1))
                                         .frame(width: fretWidth(fret), height: 44)
