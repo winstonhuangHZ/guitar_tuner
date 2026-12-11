@@ -197,14 +197,19 @@ struct TuningLibraryView: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 16) {
                     if filteredGroups.isEmpty {
-                        Text("No tunings found").foregroundStyle(.secondary).padding()
+                        Text(category == "Favorites" && query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                             ? "No favorite tunings yet" : "No tunings found")
+                            .foregroundStyle(.secondary).padding()
                     }
                     ForEach(filteredGroups) { group in
-                        if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+                            category != "All" && category != "Favorites" {
                             categoryGroup(group)
                         } else {
                             VStack(alignment: .leading, spacing: 8) {
-                                Text(group.name).tunerSectionTitle()
+                                if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                    Text(group.name).tunerSectionTitle()
+                                }
                                 ForEach(group.presets) { preset in
                                     row(preset, tag: tag(for: preset, group: group.name))
                                 }
