@@ -22,6 +22,7 @@ final class GuitarTunerAppDelegate: NSObject, NSApplicationDelegate {
 
 @main
 struct GuitarTunerMacApp: App {
+    @Environment(\.openWindow) private var openWindow
     @AppStorage("toolkitAppearance") private var appearance = "system"
     @State private var controller = TunerController()
 
@@ -39,6 +40,12 @@ struct GuitarTunerMacApp: App {
         .windowResizability(.contentMinSize)
         .commands {
             CommandGroup(replacing: .newItem) {}
+            CommandMenu("Tuner") {
+                Button("Open Guitar Toolkit") { openWindow(id: "workspace") }
+                    .keyboardShortcut("1", modifiers: [.command, .option])
+                Button("Open Mini Tuner") { openWindow(id: "mini-tuner") }
+                    .keyboardShortcut("2", modifiers: [.command, .option])
+            }
         }
         MenuBarExtra {
             CompactTunerView(controller: controller, needsStartButton: true)

@@ -37,6 +37,8 @@ public struct AppView: View {
     @Bindable public var controller: TunerController
     @State private var mode: Mode = .tuner
     @State private var showsSettings = false
+    @AppStorage("hasSeenToolkitGuide") private var guideSeen = false
+    @State private var showsGuide = false
 
     public init(controller: TunerController, initialMode: Mode = .tuner) {
         self.controller = controller
@@ -44,6 +46,13 @@ public struct AppView: View {
     }
 
     public var body: some View {
+        workspace
+            .task { if !guideSeen { showsGuide = true } }
+            .sheet(isPresented: $showsGuide, onDismiss: { guideSeen = true }) { guide }
+    }
+
+    @ViewBuilder
+    private var workspace: some View {
         #if os(macOS)
         MacWorkspaceView(controller: controller, initialMode: mode)
         #else
@@ -90,8 +99,30 @@ public struct AppView: View {
         .tint(TunerTheme.accent)
         .sheet(isPresented: $showsSettings) {
             SettingsView(controller: controller)
-
         }
         #endif
     }
+
+    private var guide: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Set up your tuner").font(.title.bold())
+            Picker("Tuning", selection: $controller.preset) {
+                ForEach(TuningPreset.all + controller.customPresets) { preset in
+                    Text("\(preset.instrument) · \(preset.name)").tag(preset)
+                }
+            }
+            Text("Start tuning when you’re ready to use the microphone. Shape quizzes and listening exercises are available from Practice without microphone access.")
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Continue") {
+                guideSeen = true
+                showsGuide = false
+            }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+        }
+        .padding(24)
+        .frame(idealWidth: 420)
+        #if os(iOS)
+        .presentationDetents([.medium, .large])
+        #endif
+    }
+
 }

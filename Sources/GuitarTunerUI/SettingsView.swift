@@ -6,6 +6,10 @@ public struct SettingsView: View {
     @Bindable public var controller: TunerController
     @Environment(\.dismiss) private var dismiss
     @State private var settingsSection = 0
+    @State private var showsProfiles = false
+    @AppStorage("toolkitTunerHaptics") private var haptics = true
+    @AppStorage("toolkitTunerSounds") private var sounds = false
+    @AppStorage("toolkitKeepScreenAwake") private var keepsScreenAwake = false
     @AppStorage("leftHandedDiagrams") private var leftHanded = false
     @AppStorage("toolkitAppearance") private var appearance = "system"
 
@@ -50,6 +54,7 @@ public struct SettingsView: View {
             }
             #endif
         }
+        .sheet(isPresented: $showsProfiles) { InstrumentProfilesView(controller: controller) }
         #if os(macOS)
         .frame(minWidth: 720, minHeight: 520)
         #endif
@@ -224,6 +229,12 @@ public struct SettingsView: View {
 
     private var aboutCard: some View {
         VStack(alignment: .leading, spacing: 6) {
+            Button("Instrument profiles…") { showsProfiles = true }
+            Toggle("Tuning confirmation sound", isOn: $sounds)
+            #if os(iOS)
+            Toggle("Tuning haptics", isOn: $haptics)
+            Toggle("Keep screen awake while tuning", isOn: $keepsScreenAwake)
+            #endif
             Toggle("Left-handed diagrams", isOn: $leftHanded)
             Picker("Appearance", selection: $appearance) {
                 Text("System").tag("system")

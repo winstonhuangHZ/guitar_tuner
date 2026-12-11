@@ -14,7 +14,8 @@ public struct TunerView: View {
     /// Set when the app is backgrounded while listening, so the engine can be released
     /// (microphone indicator off, no idle capture) and brought back on return.
     @State private var captureOwner = UUID()
-    @State private var wantsCapture = true
+    @State private var wantsCapture = MicrophonePermission.current == .granted
+    @AppStorage("toolkitKeepScreenAwake") private var keepsScreenAwake = false
     @State private var resumeWhenActive = false
     @State private var showsSignalDetails = false
 
@@ -108,10 +109,22 @@ public struct TunerView: View {
         }
         .onDisappear {
             controller.releaseCapture(for: captureOwner)
+            #if os(iOS)
+            UIApplication.shared.isIdleTimerDisabled = false
+            #endif
         }
+        #if os(iOS)
+        .onChange(of: staysAwake, initial: true) { _, awake in
+            UIApplication.shared.isIdleTimerDisabled = awake
+        }
+        #endif
         #if os(macOS)
         .frame(minWidth: 740, minHeight: 680)
         #endif
+    }
+
+    private var staysAwake: Bool {
+        keepsScreenAwake && wantsCapture && controller.isRunning && scenePhase == .active
     }
 
     #if os(macOS)

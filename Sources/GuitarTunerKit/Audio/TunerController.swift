@@ -669,9 +669,15 @@ public final class TunerController {
     private func updateHaptics(isInTune: Bool) {
         defer { wasInTune = isInTune }
         guard isInTune, !wasInTune else { return }
+        if captureOwners.values.contains(.spectrum), UserDefaults.standard.bool(forKey: "toolkitTunerSounds"),
+           !isMetronomeRunning, learningPlaybackID == nil {
+            playback.playTone(ToneSynthesizer.click(accented: true, sampleRate: outputSampleRate, amplitude: 0.14))
+        }
         #if os(iOS)
-        let generator = UIImpactFeedbackGenerator(style: .medium)
-        generator.impactOccurred()
+        if UserDefaults.standard.object(forKey: "toolkitTunerHaptics") as? Bool ?? true {
+            let generator = UIImpactFeedbackGenerator(style: .medium)
+            generator.impactOccurred()
+        }
         #endif
     }
 
@@ -798,10 +804,10 @@ public final class TunerController {
             isTapInstalled = false
         }
         engine.stop()
-        engine.disconnectNodeOutput(engine.inputNode)
         // Only tear down connections that exist: disconnecting a node that was never
         // attached (the very first start) is not allowed.
         if isEQAttached {
+            engine.disconnectNodeOutput(engine.inputNode)
             engine.disconnectNodeOutput(eqNode)
         }
     }
