@@ -36,9 +36,9 @@ public struct LearningQuestion: Codable, Equatable, Sendable {
     public var eventBeats: [Int]?
     public var tapOffsets: [Int]?
 
-    public static func pitchPair(_ notes: [Double]) -> Self {
+    public static func pitchPair(first: Double, second: Double) -> Self {
         var item = Self(prompt: "", choices: [], correct: 0, explanation: "",
-                        audio: [[notes.first ?? 60], [], [notes.last ?? 60]])
+                        audio: [[first], [], [second]])
         item.beatSeconds = 0.25
         item.eventBeats = [2, 1, 2]
         return item
@@ -49,7 +49,7 @@ public enum LearningQuestions {
     public static func make(
         mode: LearningMode, difficulty: LearningDifficulty, count: Int,
         tuning: TuningPreset, capo: Int = 0, cents: Double? = nil, intervalStyle: Int = 0,
-        chordRange: [ChordChoice]? = nil, tapRhythm: Bool = false, seed: UInt64
+        chordRange: [ChordChoice]? = nil, mixedChordQuiz: Bool = false, tapRhythm: Bool = false, seed: UInt64
     ) -> [LearningQuestion] {
         var rng = SeededRandom(state: seed)
         let level = LearningDifficulty.allCases.firstIndex(of: difficulty) ?? 0
@@ -142,7 +142,7 @@ public enum LearningQuestions {
                 guard pool.count >= 2 else { return nil }
                 let distractors = pool.filter { $0 != target }.shuffled(using: &rng).prefix(3)
                 let options = ([target] + Array(distractors)).shuffled(using: &rng)
-                if mode == .shape || mode == .memory {
+                if mode == .shape || mode == .memory || (mode == .name && mixedChordQuiz && index % 2 == 1) {
                     return LearningQuestion(prompt: mode == .memory ? "Find the shape you memorized" : "Find the shape for \(name)",
                                             diagram: mode == .memory ? target : nil,
                                             choices: options.indices.map { "Shape \($0 + 1)" }, shapes: options,

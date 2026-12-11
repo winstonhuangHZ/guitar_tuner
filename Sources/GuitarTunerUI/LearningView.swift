@@ -27,6 +27,9 @@ struct LearningView: View {
     @State private var seconds = 0.0
     @State private var activeSince: ContinuousClock.Instant?
     @State private var memoryVisible = false
+    @State private var memoryHint = false
+    @State private var assisted = 0
+    @State private var mixedChordQuiz = false
     @State private var buildNotes: Set<Int> = []
     @State private var tapRhythm = false
     @State private var tapTimes: [Double] = []
@@ -69,6 +72,7 @@ struct LearningView: View {
                     ForEach(errors.keys.sorted(), id: \.self) { key in
                         Text("\(key) · \(errors[key]?.count ?? 0) to review")
                     }
+                    if assisted > 0 { Text("\(assisted) correct with a hint") }
                     if uncertain > 0 { Text("\(uncertain) question(s) with uncertain input") }
                     if noSignal > 0 { Text("\(noSignal) question(s) with no signal") }
                     if !confirmationTimes.isEmpty {
@@ -158,6 +162,7 @@ struct LearningView: View {
                 Text(selectedChords.isEmpty ? "Use suggested shapes" :
                      "\(selectedChords.count) selected").foregroundStyle(.secondary)
             }
+            if selection == .name { Toggle("Mix naming and shape questions", isOn: $mixedChordQuiz) }
             if selection == .rhythm { Toggle("Listen and tap back", isOn: $tapRhythm) }
             if selection == .pitchMatch {
                 Picker("Pitch tolerance", selection: $pitchTolerance) {
@@ -241,6 +246,11 @@ struct LearningView: View {
                 if memoryVisible {
                     Button("Ready") { memoryVisible = false }
                         .buttonStyle(ToolkitButtonStyle(prominent: true))
+                } else if selection == .memory, answer == nil {
+                    Button(memoryHint ? "Look again · assisted" : "Show shape as a hint") {
+                        memoryHint = true
+                        memoryVisible = true
+                    }
                 }
                 if selection == .switching, questions.indices.contains(index + 1) {
                     Text("Next · \(questions[index + 1].explanation)").foregroundStyle(.secondary)
@@ -323,6 +333,15 @@ struct LearningView: View {
                 if let answer {
                     Text(answer == item.correct ? "Correct · \(item.explanation)" : "Answer · \(item.explanation)")
                         .fontWeight(.semibold)
+                    if [.name, .shape, .memory].contains(selection),
+                       let voicing = item.diagram ?? (item.shapes.indices.contains(item.correct) ? item.shapes[item.correct] : nil) {
+                        DisclosureGroup("Show chord notes and fingering") {
+                            Text(voicing.notes.map {
+                                Note(midiNumber: $0.midiNumber + controller.capoFret).description()
+                            }.joined(separator: ", "))
+                            ChordDiagramView(voicing: voicing, revealsName: false).frame(height: 150)
+                        }
+                    }
                     Button("Continue") { advance() }.buttonStyle(ToolkitButtonStyle(prominent: true))
                 } else {
                     Button("Skip") {
@@ -367,6 +386,7 @@ struct LearningView: View {
         let cents = cents
         let intervalStyle = intervalStyle
         let tapRhythm = tapRhythm
+        let mixedChordQuiz = mixedChordQuiz
         let range: [ChordChoice]?
         if mode.usesChordInput {
             range = selectedChords.isEmpty ? nil : selectedChords.sorted { $0.id < $1.id }
@@ -386,7 +406,7 @@ struct LearningView: View {
         let task = Task.detached(priority: .userInitiated) {
             LearningQuestions.make(mode: mode, difficulty: difficulty, count: count, tuning: tuning,
                                    capo: capo, cents: cents > 0 ? cents : nil, intervalStyle: intervalStyle,
-                                   chordRange: range, tapRhythm: tapRhythm, seed: UInt64.random(in: .min ... .max))
+                                   chordRange: range, mixedChordQuiz: mixedChordQuiz, tapRhythm: tapRhythm, seed: UInt64.random(in: .min ... .max))
         }
         let items = await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
         guard !Task.isCancelled else { return }
@@ -466,8 +486,12 @@ struct LearningView: View {
         guard answer == nil, activeSince != nil, questions.indices.contains(index),
               questions[index] == item else { return }
         answer = option
-        if option == item.correct { correct += 1 }
-        else { review.append(item) }
+        if option == item.correct, !memoryHint {
+            correct += 1
+        } else {
+            if option == item.correct { assisted += 1 }
+            review.append(item)
+        }
     }
 
     private func advance() {
@@ -484,6 +508,7 @@ struct LearningView: View {
         pitchReady = false
         answer = nil
         index += 1
+        memoryHint = false
         run = UUID()
         if index < questions.count {
             memoryVisible = selection == .memory
@@ -520,6 +545,8 @@ struct LearningView: View {
         answer = nil
         index = 0
         correct = 0
+        assisted = 0
+        memoryHint = false
         skipped = 0
         uncertain = 0
         noSignal = 0

@@ -135,7 +135,7 @@ struct PitchChallengeView: View {
     private func play() {
         guard playback == nil else { return }
         let token = owner
-        let question = LearningQuestion.pitchPair(pair)
+        let question = LearningQuestion.pitchPair(first: pair[0], second: pair[1])
         error = nil
         playback = Task {
             do {

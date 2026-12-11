@@ -52,6 +52,9 @@ func runLearningChecks(_ runner: CheckRunner) {
     let build = LearningQuestions.make(mode: .build, difficulty: .beginner, count: 1,
                                       tuning: .standardGuitar, capo: 2, chordRange: [c], seed: 7)
     runner.equal(build.first?.requiredPitchClasses, Set([2, 6, 9]), "Build the Chord requires all sounding notes")
+    let mixed = LearningQuestions.make(mode: .name, difficulty: .beginner, count: 4,
+                                      tuning: .standardGuitar, mixedChordQuiz: true, seed: 7)
+    runner.equal(mixed.map { !$0.shapes.isEmpty }, [false, true, false, true], "mixed quiz includes both directions")
     let memory = LearningQuestions.make(mode: .memory, difficulty: .beginner, count: 8,
                                        tuning: .standardGuitar, seed: 7)
     runner.equal(Set(memory.map(\.explanation)).count, 8, "memory draws every open chord before repeating")
@@ -64,7 +67,7 @@ func runLearningChecks(_ runner: CheckRunner) {
         runner.expect(zip(items, items.dropFirst()).allSatisfy { $0.explanation != $1.explanation },
                       "\(mode) avoids adjacent skill repeats")
     }
-    let pair = LearningQuestion.pitchPair([60, 60.35])
+    let pair = LearningQuestion.pitchPair(first: 60, second: 60.35)
     runner.equal(pair.eventBeats, [2, 1, 2], "pitch playback schedules equal notes around a gap")
     runner.expect(pair.audio[1].isEmpty, "pitch pair gap is silent")
     let frequencyA = NoteMath.frequency(midiNumber: pair.audio[0][0])
