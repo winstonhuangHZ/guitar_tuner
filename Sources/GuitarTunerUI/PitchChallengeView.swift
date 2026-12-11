@@ -5,7 +5,12 @@ import SwiftUI
 struct PitchChallengeView: View {
     let controller: TunerController
 
+    @Environment(\.scenePhase) private var scenePhase
     @State private var fixed = 0
+    @State private var paused = false
+    @State private var skipped = 0
+    @State private var directions: [Bool] = []
+    private let trialCount = 20
     @State private var volume = 0.65
     @State private var owner = UUID()
     @State private var round: PitchChallengeRound?
@@ -24,8 +29,8 @@ struct PitchChallengeView: View {
     var body: some View {
         ToolkitPage(title: "Pitch Challenge") {
             if let round {
-                if answered == 10 {
-                    Text("\(correctByOffset.values.reduce(0, +)) / 10 correct · \(replayCount) replays")
+                if answered == trialCount {
+                    Text("\(correctByOffset.values.reduce(0, +)) / \(answered - skipped) correct · \(skipped) skipped · \(replayCount) replays")
                         .font(.headline)
                     ForEach(PitchChallengeRound.offsets, id: \.self) { offset in
                         if let total = totalByOffset[offset] {
@@ -33,6 +38,9 @@ struct PitchChallengeView: View {
                         }
                     }
                     Button("Play again") { start() }.buttonStyle(ToolkitButtonStyle(prominent: true))
+                } else if paused {
+                    Text("Paused")
+                    Button("Resume") { paused = false }
                 } else {
                     ToolkitSection {
                         Text("A → B").font(.largeTitle)
@@ -56,7 +64,11 @@ struct PitchChallengeView: View {
                                 .background(round.cents == offset ? TunerTheme.track : .clear)
                         }
                     }
-                    Text("Question \(answered + 1) of 10")
+                    Text("Question \(answered + 1) of \(trialCount)")
+                    HStack {
+                        Button("Pause") { pause() }
+                        Button("Skip") { finishTrial(skipping: true) }
+                    }
                     if !feedback.isEmpty { Text(feedback) }
                     if let error { Text(error).foregroundStyle(.secondary) }
                 }
@@ -72,23 +84,38 @@ struct PitchChallengeView: View {
             }
         }
         .onDisappear { reset() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background, round != nil, answered < trialCount { pause() }
+        }
     }
 
     private func start() {
         reset()
         round = PitchChallengeRound(fixed: fixed == 0 ? nil : fixed)
         answered = 0
+        skipped = 0
+        directions = []
         replayCount = 0
         correctByOffset = [:]
         totalByOffset = [:]
         next()
     }
 
-    private func reset() {
+    private func pause() {
+        stopPlayback()
+        paused = true
+    }
+
+    private func stopPlayback() {
         playback?.cancel()
         playback = nil
         controller.stopLearningAudio(owner: owner)
         owner = UUID()
+    }
+
+    private func reset() {
+        stopPlayback()
+        paused = false
         feedback = ""
         error = nil
         round = nil
@@ -96,8 +123,10 @@ struct PitchChallengeView: View {
 
     private func next() {
         guard let round else { return }
-        let root = Double(Int.random(in: 55...69))
-        pair = [root, root + Double(round.cents) / (Bool.random() ? 100 : -100)]
+        let root = Double(Int.random(in: 48...66))
+        if directions.isEmpty { directions = [true, true, true, false, false, false].shuffled() }
+        let higher = directions.removeLast()
+        pair = [root, root + Double(round.cents) / (higher ? 100 : -100)]
         listened = false
         plays = 0
         error = nil
@@ -111,7 +140,7 @@ struct PitchChallengeView: View {
         playback = Task {
             do {
                 try await controller.playLearningAudio(question, volume: volume, owner: token)
-                try await Task.sleep(for: .seconds(question.beatSeconds * 2))
+                try await Task.sleep(for: .seconds(question.beatSeconds * 5))
                 guard !Task.isCancelled, owner == token else { return }
                 controller.stopLearningAudio(owner: token)
                 if plays > 0 { replayCount += 1 }
@@ -126,16 +155,26 @@ struct PitchChallengeView: View {
     }
 
     private func answer(higher: Bool) {
-        guard listened, playback == nil, let round, answered < 10 else { return }
+        guard listened, playback == nil, let round, answered < trialCount else { return }
         let actual = pair[1] > pair[0]
         let correct = higher == actual
         feedback = "\(correct ? "Correct" : "Incorrect") · B was \(actual ? "higher" : "lower")"
         totalByOffset[round.cents, default: 0] += 1
         if correct { correctByOffset[round.cents, default: 0] += 1 }
         self.round?.record(correct: correct)
+        finishTrial(skipping: false)
+    }
+
+    private func finishTrial(skipping: Bool) {
+        guard !paused, answered < trialCount else { return }
+        if skipping {
+            stopPlayback()
+            skipped += 1
+            feedback = "Skipped"
+        }
         answered += 1
-        if answered == 10 {
-            lastResult = "Last round · \(correctByOffset.values.reduce(0, +)) / 10 correct"
+        if answered == trialCount {
+            lastResult = "Last round · \(correctByOffset.values.reduce(0, +)) / \(answered - skipped) correct"
         } else {
             next()
         }

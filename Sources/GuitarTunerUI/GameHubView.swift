@@ -6,6 +6,7 @@ struct GameHubView: View {
     @State private var activity: Activity?
 
     private enum Activity: String, Identifiable {
+        case quickTimeAttack = "Quick Play"
         case timeAttack = "Chord Time Attack"
         case hunt = "Fretboard Hunt"
         case pitch = "Pitch Challenge"
@@ -17,6 +18,7 @@ struct GameHubView: View {
 
     var body: some View {
         ToolkitPage(title: "Games") {
+            card(.quickTimeAttack, symbol: "play.fill", description: "Start Time Attack with your saved setup.")
             card(.timeAttack, symbol: "timer", description: "Name chord shapes against the clock.")
             card(.hunt, symbol: "scope", description: "Find notes on the fretboard.")
             card(.pitch, symbol: "waveform", description: "Listen and choose higher or lower.")
@@ -31,6 +33,7 @@ struct GameHubView: View {
                 }
                 .padding()
                 switch activity {
+                case .quickTimeAttack: ChordTimeAttackView(controller: controller, quickPlay: true)
                 case .timeAttack: ChordTimeAttackView(controller: controller)
                 case .hunt: FretboardHuntView(controller: controller)
                 case .pitch: PitchChallengeView(controller: controller)

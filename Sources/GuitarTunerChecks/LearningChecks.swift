@@ -58,6 +58,18 @@ func runLearningChecks(_ runner: CheckRunner) {
     runner.expect(memory.allSatisfy { $0.shapes[$0.correct] == $0.diagram },
                   "memory options contain the actual previewed shape")
 
+    for mode in [LearningMode.interval, .quality, .scale, .relative, .progression] {
+        let items = LearningQuestions.make(mode: mode, difficulty: .beginner, count: 20,
+                                           tuning: .standardGuitar, seed: 65)
+        runner.expect(zip(items, items.dropFirst()).allSatisfy { $0.explanation != $1.explanation },
+                      "\(mode) avoids adjacent skill repeats")
+    }
+    let pair = LearningQuestion.pitchPair([60, 60.35])
+    runner.equal(pair.eventBeats, [2, 1, 2], "pitch playback schedules equal notes around a gap")
+    runner.expect(pair.audio[1].isEmpty, "pitch pair gap is silent")
+    let frequencyA = NoteMath.frequency(midiNumber: pair.audio[0][0])
+    let frequencyB = NoteMath.frequency(midiNumber: pair.audio[2][0])
+    runner.near(1200 * log2(frequencyB / frequencyA), 35, accuracy: 0.000001, "fractional MIDI preserves cents")
     let taps = LearningQuestions.make(mode: .rhythm, difficulty: .beginner, count: 1,
                                       tuning: .standardGuitar, tapRhythm: true, seed: 7)
     if let item = taps.first, let offsets = item.tapOffsets {

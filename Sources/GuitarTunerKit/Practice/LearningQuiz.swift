@@ -37,7 +37,11 @@ public struct LearningQuestion: Codable, Equatable, Sendable {
     public var tapOffsets: [Int]?
 
     public static func pitchPair(_ notes: [Double]) -> Self {
-        Self(prompt: "", choices: [], correct: 0, explanation: "", audio: notes.map { [$0] })
+        var item = Self(prompt: "", choices: [], correct: 0, explanation: "",
+                        audio: [[notes.first ?? 60], [], [notes.last ?? 60]])
+        item.beatSeconds = 0.25
+        item.eventBeats = [2, 1, 2]
+        return item
     }
 }
 
@@ -73,6 +77,20 @@ public enum LearningQuestions {
                   seen.insert(shape.pitchClasses).inserted else { return nil }
             return shape
         } : []
+
+        var skillBag: [Int] = []
+        var previousSkill: Int?
+        func drawSkill(_ count: Int) -> Int {
+            if skillBag.isEmpty {
+                skillBag = Array(0..<count).shuffled(using: &rng)
+                if skillBag.count > 1, skillBag.last == previousSkill {
+                    skillBag.swapAt(0, skillBag.count - 1)
+                }
+            }
+            let skill = skillBag.removeLast()
+            previousSkill = skill
+            return skill
+        }
 
         func question(_ prompt: String, answer: String, options: [String], audio: [[Double]] = []) -> LearningQuestion {
             let wrong = Array(Set(options)).sorted().filter { $0 != answer }.shuffled(using: &rng).prefix(3)
@@ -161,7 +179,7 @@ public enum LearningQuestions {
             case .interval:
                 let intervals = [(3, "Minor third"), (4, "Major third"), (5, "Perfect fourth"), (7, "Perfect fifth")]
                     + (level > 0 ? [(2, "Major second"), (8, "Minor sixth"), (12, "Octave")] : [])
-                let (distance, answer) = intervals.randomElement(using: &rng)!
+                let (distance, answer) = intervals[drawSkill(intervals.count)]
                 let style = intervalStyle == 3 ? Int.random(in: 0...2, using: &rng) : intervalStyle
                 let second = root + Double(style == 1 ? -distance : distance)
                 var item = question("Identify the interval", answer: answer, options: intervals.map { $0.1 },
@@ -171,7 +189,7 @@ public enum LearningQuestions {
             case .hear, .quality:
                 let qualities: [ChordQuality] = [.major, .minor] + (level > 0 ? [.diminished, .augmented] : [])
                     + (level == 2 ? [.sus2, .sus4, .dominantSeventh, .majorSeventh, .minorSeventh] : [])
-                let quality = qualities.randomElement(using: &rng)!
+                let quality = qualities[drawSkill(qualities.count)]
                 var notes = quality.intervals.map { root + Double($0) }
                 // sus2/sus4 become ambiguous under inversion without a reference bass.
                 if level > 0 && quality != .sus2 && quality != .sus4 && Bool.random(using: &rng) {
@@ -186,20 +204,20 @@ public enum LearningQuestions {
                 let scales: [GuitarScale] = [.major, .naturalMinor, .majorPentatonic, .minorPentatonic]
                     + (level > 0 ? [.blues, .harmonicMinor, .dorian, .mixolydian] : [])
                     + (level == 2 ? [.wholeTone, .diminished, .melodicMinor] : [])
-                let scale = scales.randomElement(using: &rng)!
+                let scale = scales[drawSkill(scales.count)]
                 let steps = scale.intervals + [12]
                 return question("Identify the ascending scale", answer: scale.rawValue, options: scales.map(\.rawValue),
                                 audio: steps.map { [root + Double($0)] })
             case .relative:
                 let steps = level == 0 ? [0, 4, 7] : level == 1 ? GuitarScale.major.intervals : Array(0..<12)
-                let step = steps.randomElement(using: &rng)!
+                let step = steps[drawSkill(steps.count)]
                 return question("Hear the tonic, then identify the scale degree", answer: GuitarScale.degree(step),
                                 options: steps.map(GuitarScale.degree), audio: [[root], [root + Double(step)]])
             case .progression:
                 let templates: [ProgressionTemplate] = [.popFour, .fifties, .twoFiveOne]
                     + (level > 0 ? [.andalusian, .minorPop, .twelveBarBlues] : [])
                     + (level == 2 ? [.canon, .bluesRock] : [])
-                let template = templates.randomElement(using: &rng)!
+                let template = templates[drawSkill(templates.count)]
                 let audio = template.degrees.map { degree in
                     degree.quality.intervals.map { root + Double(degree.semitones + $0) }
                 }
@@ -220,7 +238,7 @@ public enum LearningQuestions {
             case .rhythm:
                 if tapRhythm {
                     let patterns = [[0, 1, 3, 5], [0, 2, 4, 5], [0, 1, 2, 5], [0, 2, 3, 5]]
-                    let offsets = patterns.randomElement(using: &rng)!
+                    let offsets = patterns[drawSkill(patterns.count)]
                     let audio = (0...5).map { offsets.contains($0) ? [72.0] : [] }
                     var item = LearningQuestion(prompt: "Listen, then tap the rhythm", choices: [], correct: 0,
                                                 explanation: "Tap positions: " + offsets.map { String($0 + 1) }.joined(separator: ", "),
@@ -229,7 +247,7 @@ public enum LearningQuestions {
                     item.tapOffsets = offsets
                     return item
                 }
-                let beats = Int.random(in: 2...4, using: &rng)
+                let beats = 2 + drawSkill(3)
                 var item = question("How many beats are in each group?", answer: "\(beats)", options: ["2", "3", "4"],
                                     audio: (0..<(beats * 3)).map { [$0.isMultiple(of: beats) ? 84 : 72] })
                 item.beatSeconds = 0.36

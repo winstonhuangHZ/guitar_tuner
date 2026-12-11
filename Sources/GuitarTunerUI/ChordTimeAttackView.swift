@@ -4,12 +4,14 @@ import SwiftUI
 
 struct ChordTimeAttackView: View {
     let controller: TunerController
+    var quickPlay = false
 
     @AppStorage("timeAttack.pack") private var pack = Pack.open
     @AppStorage("timeAttack.duration") private var duration = 30
     @AppStorage("timeAttack.bestScores") private var bestScores = Data()
     @State private var catalog: [Pack: [String: [ChordVoicing]]] = [:]
     @State private var loadedInput: Input?
+    @State private var didQuickPlay = false
     @State private var game: ChordTimeAttack?
     @State private var diagram: ChordVoicing?
     @State private var showsLearning = false
@@ -81,6 +83,10 @@ struct ChordTimeAttackView: View {
             guard !Task.isCancelled else { return }
             catalog = result
             loadedInput = request
+            if quickPlay, !didQuickPlay {
+                didQuickPlay = true
+                if pool.count >= 2 { start() }
+            }
         }
         .onDisappear { game = nil }
         .sheet(isPresented: $showsCustom) { customSetup }
