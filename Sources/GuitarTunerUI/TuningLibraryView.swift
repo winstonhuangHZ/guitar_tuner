@@ -1,0 +1,250 @@
+import GuitarTunerKit
+import SwiftUI
+
+struct TuningLibraryView: View {
+    @Environment(\.dismiss) private var dismiss
+    let controller: TunerController
+    @State private var category = "All"
+    @State private var query = ""
+    @State private var selected: TuningPreset?
+    @State private var editing: TuningPreset?
+    @State private var editorPresented = false
+    @State private var confirmsDelete = false
+
+    private let categories = ["All", "Favorites", "Recent", "Instrument", "Artist", "Musical structure", "Genre / use case", "Custom"]
+    private var quick: QuickSelections { .shared }
+
+    private struct Group: Identifiable {
+        let name: String
+        let presets: [TuningPreset]
+        var id: String { name }
+    }
+
+    private var all: [TuningPreset] { TuningPreset.all + controller.customPresets }
+
+    private func list(_ ids: [String]) -> [TuningPreset] {
+        ids.compactMap { id in all.first { $0.id == id } }
+    }
+
+    private func group(_ name: String, _ presets: [TuningPreset]) -> Group {
+        Group(name: name, presets: presets)
+    }
+
+    private var groups: [Group] {
+        let builtIn = TuningPreset.all
+        switch category {
+        case "Favorites": return [group("Favorites", list(quick.favoriteTunings))]
+        case "Recent": return [group("Recent", list(quick.recentTunings))]
+        case "Custom": return [group("Custom", controller.customPresets)]
+        case "Instrument":
+            return [
+                group("Guitar · Standard", [.standardGuitar, .halfStepDown, .dStandard, .cStandard]),
+                group("Guitar · Drop", [.dropD, .doubleDropD, .dropCSharp, .dropC, .dropB, .dropA]),
+                group("Guitar · Open", [.openD, .openE, .openG, .openGFiveString, .openA, .openC, .openDMinor, .openGMinor]),
+                group("Guitar · Modal / Experimental", [.dadgad, .modalG, .daddad, .allFourths, .ostrich, .nashville, .nickDrake, .newStandard]),
+                group("Guitar · Extended range / Baritone", [.sevenStringStandard, .sevenStringDropA, .eightStringStandard, .baritoneB]),
+                group("Bass", builtIn.filter { $0.instrument == "Bass" }),
+                group("Ukulele", builtIn.filter { $0.instrument == "Ukulele" }),
+                group("Mandolin / Banjo / Lap Steel / Tenor Guitar", builtIn.filter { $0.instrument == "Other" }),
+                group("General", [.chromatic])
+            ]
+        case "Artist":
+            return [
+                group("Associated with Jimmy Page", [.standardGuitar, .dadgad, .openA, .openG, .dropD]),
+                group("Associated with Keith Richards", [TuningPreset.openGFiveString, .openD]),
+                group("Associated with Joni Mitchell", [.openD, .openG, .dropD]),
+                group("Associated with Nick Drake", [.nickDrake]),
+                group("Associated with Lou Reed", [.ostrich]),
+                group("Associated with Robert Fripp", [.newStandard]),
+                group("Associated with Stephen Stills", [.daddad, .dropD])
+            ]
+        case "Musical structure":
+            return [
+                group("Standard / Chromatic", [.chromatic, .standardGuitar, .halfStepDown, .dStandard, .cStandard]),
+                group("Drop tunings", [.dropD, .doubleDropD, .dropCSharp, .dropC, .dropB, .dropA, .bassDropD]),
+                group("Open major", [.openD, .openE, .openG, TuningPreset.openGFiveString, .openA, .openC]),
+                group("Open minor", [.openDMinor, .openGMinor]),
+                group("Modal", [.dadgad, .modalG, .daddad]),
+                group("Symmetrical / Repeating", [.allFourths, .ostrich]),
+                group("High-strung", [.nashville]),
+                group("Extended range", [.sevenStringStandard, .sevenStringDropA, .eightStringStandard, .baritoneB])
+            ]
+        case "Genre / use case":
+            return [
+                group("Blues / Slide", [.openG, .openD, .openE]),
+                group("Folk / Fingerstyle", [.dadgad, .daddad, .openC, .modalG]),
+                group("Heavy / Metal", [.dropC, .dropB, .dropA, .sevenStringStandard, .sevenStringDropA, .eightStringStandard]),
+                group("Experimental / Drone", [.ostrich, .allFourths, .newStandard] + controller.customPresets),
+                group("Beginner-friendly", [.standardGuitar, .dropD, .openG])
+            ]
+        default: return [group("All tunings", all)]
+        }
+    }
+
+    private var filteredGroups: [Group] {
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return groups.compactMap { group in
+            let presets = group.presets.filter { preset in
+                text.isEmpty || [preset.name, preset.instrument, group.name, preset.strings.map(\.noteName).joined(separator: " ")]
+                    .contains { $0.localizedCaseInsensitiveContains(text) }
+            }
+            return presets.isEmpty ? nil : Group(name: group.name, presets: presets)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Tuning Library").font(.system(.title2, design: .rounded).weight(.semibold))
+                    Text("Explore tunings and choose one for your instrument").font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Done") { dismiss() }.buttonStyle(ToolkitButtonStyle())
+            }
+            #if os(macOS)
+            HStack(alignment: .top, spacing: 16) {
+                navigation.frame(width: 180)
+                content
+            }
+            #else
+            Picker("Category", selection: $category) {
+                ForEach(categories, id: \.self) { Text($0).tag($0) }
+            }
+            .pickerStyle(.menu)
+            content
+            #endif
+        }
+        .padding(20)
+        .background(TunerTheme.background)
+        #if os(macOS)
+        .frame(minWidth: 800, minHeight: 600)
+        #endif
+        .sheet(isPresented: $editorPresented, onDismiss: {
+            if let selected {
+                self.selected = all.first { $0.id == selected.id }
+            }
+        }) {
+            CustomTuningEditor(controller: controller, preset: editing)
+        }
+        .confirmationDialog("Delete this custom tuning?", isPresented: $confirmsDelete) {
+            Button("Delete", role: .destructive) {
+                if let selected { controller.deleteCustomPreset(id: selected.id) }
+                selected = nil
+            }
+        }
+    }
+
+    private var navigation: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(categories, id: \.self) { item in
+                Button { category = item } label: {
+                    Text(item).frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(ToolkitButtonStyle(prominent: category == item))
+            }
+        }
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("Search tunings, instruments or notes", text: $query)
+                    .textFieldStyle(.plain)
+            }.padding(12).tunerInset()
+
+            HStack {
+                Text(category).tunerSectionTitle()
+                Spacer()
+                Button("New tuning", systemImage: "plus") {
+                    editing = nil
+                    editorPresented = true
+                }.buttonStyle(ToolkitButtonStyle())
+            }
+
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 16) {
+                    if filteredGroups.isEmpty {
+                        Text("No tunings found").foregroundStyle(.secondary).padding()
+                    }
+                    ForEach(filteredGroups) { group in
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(group.name).tunerSectionTitle()
+                            ForEach(group.presets) { preset in row(preset, tag: tag(for: preset, group: group.name)) }
+                        }
+                    }
+                }
+            }
+            if let selected { detail(selected) }
+        }
+    }
+
+    private func tag(for preset: TuningPreset, group: String) -> String {
+        guard group == "All tunings" || group == "Favorites" || group == "Recent" else { return group }
+        if controller.customPresets.contains(where: { $0.id == preset.id }) { return "Custom" }
+        if preset.isChromatic { return "Chromatic" }
+        if preset.id.contains("drop") { return "Drop" }
+        if preset.id.contains("open") { return "Open" }
+        if preset.id.contains("modal") || preset.id.contains("dadgad") || preset.id.contains("daddad") { return "Modal" }
+        if preset.instrument == "Extended range" { return "Extended range" }
+        return "Standard / Alternate"
+    }
+
+    private func row(_ preset: TuningPreset, tag: String) -> some View {
+        Button { selected = preset } label: {
+            HStack(alignment: .center, spacing: 12) {
+                Image(systemName: "tuningfork").frame(width: 22).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(preset.name).font(.system(.body, design: .rounded).weight(.semibold))
+                        if controller.preset.id == preset.id { Text("Current").font(.caption).foregroundStyle(.secondary) }
+                    }
+                    Text(preset.isChromatic ? "Chromatic" : preset.strings.map(\.noteName).joined(separator: " · "))
+                        .font(.caption.monospaced()).foregroundStyle(.secondary)
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 4) {
+                    Text(preset.instrument).font(.caption.weight(.medium))
+                    Text(tag).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                }
+                if quick.favoriteTunings.contains(preset.id) { Image(systemName: "star.fill").font(.caption) }
+            }
+            .padding(12)
+            .background(selected?.id == preset.id ? TunerTheme.track : TunerTheme.surface,
+                        in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(TunerTheme.hairline))
+            .contentShape(Rectangle())
+        }.buttonStyle(.plain)
+    }
+
+    private func detail(_ preset: TuningPreset) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(preset.name).font(.system(.headline, design: .rounded))
+                    Text(preset.instrument).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button {
+                    quick.toggleFavorite(tuning: preset)
+                } label: {
+                    Label(quick.favoriteTunings.contains(preset.id) ? "Remove favorite" : "Favorite",
+                          systemImage: quick.favoriteTunings.contains(preset.id) ? "star.fill" : "star")
+                }.buttonStyle(ToolkitButtonStyle())
+            }
+            Text(preset.isChromatic ? "Tracks the nearest semitone" : preset.strings.map(\.detailedName).joined(separator: "  ·  "))
+                .font(.caption).foregroundStyle(.secondary)
+            HStack {
+                Button("Use tuning") {
+                    controller.preset = preset
+                    dismiss()
+                }.buttonStyle(ToolkitButtonStyle(prominent: true))
+                if controller.customPresets.contains(where: { $0.id == preset.id }) {
+                    Button("Edit") { editing = preset; editorPresented = true }.buttonStyle(ToolkitButtonStyle())
+                    Button("Delete", role: .destructive) { confirmsDelete = true }.buttonStyle(ToolkitButtonStyle())
+                }
+            }
+        }.tunerCard()
+    }
+}

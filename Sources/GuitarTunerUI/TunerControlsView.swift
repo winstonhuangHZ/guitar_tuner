@@ -4,8 +4,7 @@ import SwiftUI
 /// Settings card: input mode, tuning preset, reference pitch and in-tune window.
 public struct TunerControlsView: View {
     @Bindable public var controller: TunerController
-    @State private var editingPreset: TuningPreset?
-    @State private var showingEditor = false
+    @State private var showsTuningLibrary = false
 
     public init(controller: TunerController) {
         self.controller = controller
@@ -43,83 +42,27 @@ public struct TunerControlsView: View {
 
     // MARK: - Preset
 
-    private var quick: QuickSelections { .shared }
-
     private var presetSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Tuning").tunerSectionTitle()
-            Menu {
-                tuningSection("Favorites", ids: quick.favoriteTunings)
-                tuningSection("Recent", ids: quick.recentTunings)
-                if !controller.customPresets.isEmpty {
-                    Section("Custom") {
-                        ForEach(controller.customPresets) { preset in
-                            Button(preset.name) { controller.preset = preset }
-                        }
-                    }
-                }
-                ForEach(TuningPreset.groups, id: \.instrument) { group in
-                    Section(group.instrument) {
-                        ForEach(group.presets) { preset in
-                            Button {
-                                controller.preset = preset
-                            } label: {
-                                if controller.preset.id == preset.id {
-                                    Label(preset.name, systemImage: "checkmark")
-                                } else {
-                                    Text(preset.name)
-                                }
-                            }
-                        }
-                    }
-                }
-            } label: {
+            Button { showsTuningLibrary = true } label: {
                 HStack(spacing: 10) {
-                    Image(systemName: "tuningfork")
-                        .foregroundStyle(TunerTheme.accent)
+                    Image(systemName: "tuningfork").foregroundStyle(TunerTheme.accent)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(controller.preset.name)
                             .font(.system(.body, design: .rounded).weight(.medium))
-                        Text(presetDetail)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        Text(presetDetail).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Image(systemName: "chevron.up.chevron.down")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .background(TunerTheme.subtleFill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            HStack {
-                Button(quick.favoriteTunings.contains(controller.preset.id) ? "Remove favorite" : "Favorite") {
-                    quick.toggleFavorite(tuning: controller.preset)
-                }
-                Button("New tuning") { editingPreset = nil; showingEditor = true }
-                if controller.customPresets.contains(where: { $0.id == controller.preset.id }) {
-                    Button("Edit") { editingPreset = controller.preset; showingEditor = true }
-                    Button("Delete", role: .destructive) { controller.deleteCustomPreset(id: controller.preset.id) }
-                }
-            }.font(.caption)
+                .padding(.horizontal, 12).padding(.vertical, 10)
+                .background(TunerTheme.subtleFill, in: RoundedRectangle(cornerRadius: 12))
+                .contentShape(Rectangle())
+            }.buttonStyle(.plain)
         }
-        .sheet(isPresented: $showingEditor) {
-            CustomTuningEditor(controller: controller, preset: editingPreset)
-        }
-    }
-
-    @ViewBuilder
-    private func tuningSection(_ title: String, ids: [String]) -> some View {
-        let presets = quick.tunings(in: ids, custom: controller.customPresets)
-        if !presets.isEmpty {
-            Section(title) {
-                ForEach(presets) { preset in
-                    Button(preset.name) { controller.preset = preset }
-                }
-            }
+        .sheet(isPresented: $showsTuningLibrary) {
+            TuningLibraryView(controller: controller)
         }
     }
 

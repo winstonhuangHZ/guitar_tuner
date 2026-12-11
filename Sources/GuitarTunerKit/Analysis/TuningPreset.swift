@@ -103,6 +103,7 @@ public extension TuningPreset {
 
     static let openD = guitar("guitar-open-d", "Open D", [38, 45, 50, 54, 57, 62])
     static let openG = guitar("guitar-open-g", "Open G", [38, 43, 50, 55, 59, 62])
+    static let openGFiveString = numbered("guitar-open-g-five", "Open G (5-string)", [43, 50, 55, 59, 62], lowestPosition: 5, instrument: "Guitar")
     static let openE = guitar("guitar-open-e", "Open E", [40, 47, 52, 56, 59, 64])
     static let openA = guitar("guitar-open-a", "Open A", [40, 45, 49, 52, 57, 61])
     static let openC = guitar("guitar-open-c", "Open C", [36, 43, 48, 55, 60, 64])
@@ -114,6 +115,8 @@ public extension TuningPreset {
     static let dadgad = guitar("guitar-dadgad", "DADGAD", [38, 45, 50, 55, 57, 62])
     static let daddad = guitar("guitar-daddad", "DADDAD", [38, 45, 50, 50, 57, 62])
     static let allFourths = guitar("guitar-all-fourths", "All Fourths", [40, 45, 50, 55, 60, 65])
+    static let nickDrake = guitar("guitar-cgcfce", "CGCFCE", [36, 43, 48, 53, 60, 64])
+    static let newStandard = guitar("guitar-new-standard", "New Standard (CGDAEG)", [36, 43, 50, 57, 64, 67])
     static let nashville = guitar("guitar-nashville", "Nashville (high-strung)", [52, 57, 62, 55, 59, 64])
 
     // MARK: Guitar — transposed down
@@ -202,6 +205,7 @@ public extension TuningPreset {
         .dropA,
         .openD,
         .openG,
+        .openGFiveString,
         .openE,
         .openA,
         .openC,
@@ -213,6 +217,8 @@ public extension TuningPreset {
         .daddad,
         .allFourths,
         .nashville,
+        .nickDrake,
+        .newStandard,
         .halfStepDown,
         .dStandard,
         .cStandard,
