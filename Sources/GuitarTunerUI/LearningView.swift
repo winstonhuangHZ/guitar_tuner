@@ -486,6 +486,24 @@ struct PracticeJournalView: View {
                 let sessions = journal.sessions.filter { $0.mode == mode }
                 if !sessions.isEmpty {
                     ToolkitSection(title: LocalizedStringKey(mode.rawValue)) {
+                        let answered = sessions.reduce(0) { $0 + $1.total }
+                        let correct = sessions.reduce(0) { $0 + $1.correct }
+                        if answered > 0 {
+                            LabeledContent("Overall accuracy") {
+                                Text(Double(correct) / Double(answered), format: .percent.precision(.fractionLength(0)))
+                            }
+                        }
+                        let missed = Dictionary(grouping: sessions.flatMap(\.review), by: \.explanation)
+                        if !missed.isEmpty {
+                            Text("Most missed").tunerSectionTitle()
+                            ForEach(Array(missed.keys.sorted {
+                                let left = missed[$0]?.count ?? 0
+                                let right = missed[$1]?.count ?? 0
+                                return left == right ? $0 < $1 : left > right
+                            }.prefix(3)), id: \.self) { answer in
+                                LabeledContent(answer, value: "\(missed[answer]?.count ?? 0)")
+                            }
+                        }
                         ForEach(sessions) { session in
                             LabeledContent {
                                 Text("\(session.correct)/\(session.total) · \(session.skipped) skipped")
