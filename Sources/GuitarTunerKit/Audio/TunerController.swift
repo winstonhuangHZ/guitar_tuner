@@ -466,7 +466,7 @@ public final class TunerController {
         case 2: partials = [1, 0.72, 0.12, 0.22, 0.06]
         default: partials = ToneSynthesizer.pluckPartials
         }
-        return question.audio.enumerated().flatMap { index, notes in
+        return question.audio.enumerated().flatMap { index, notes -> [Float] in
             let frequencies = notes.map { NoteMath.frequency(midiNumber: $0, referencePitch: reference) }
             let beats = question.eventBeats.flatMap { $0.indices.contains(index) ? $0[index] : nil } ?? 1
             let duration = question.beatSeconds * Double(beats)
