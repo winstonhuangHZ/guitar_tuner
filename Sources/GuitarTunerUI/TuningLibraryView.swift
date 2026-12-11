@@ -10,6 +10,7 @@ struct TuningLibraryView: View {
     @State private var editing: TuningPreset?
     @State private var editorPresented = false
     @State private var confirmsDelete = false
+    @State private var expandedGroups: Set<String> = []
 
     private let categories = ["All", "Favorites", "Recent", "Instrument", "Artist", "Musical structure", "Genre / use case", "Custom"]
     private var quick: QuickSelections { .shared }
@@ -173,9 +174,39 @@ struct TuningLibraryView: View {
                         Text("No tunings found").foregroundStyle(.secondary).padding()
                     }
                     ForEach(filteredGroups) { group in
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(group.name).tunerSectionTitle()
-                            ForEach(group.presets) { preset in row(preset, tag: tag(for: preset, group: group.name)) }
+                        if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            DisclosureGroup(isExpanded: Binding(
+                                get: { expandedGroups.contains(category + "|" + group.name) },
+                                set: { expanded in
+                                    let key = category + "|" + group.name
+                                    if expanded { expandedGroups.insert(key) }
+                                    else { expandedGroups.remove(key) }
+                                }
+                            )) {
+                                VStack(spacing: 8) {
+                                    ForEach(group.presets) { preset in
+                                        row(preset, tag: tag(for: preset, group: group.name))
+                                    }
+                                }.padding(.top, 10)
+                            } label: {
+                                HStack {
+                                    Text(group.name).font(.system(.body, design: .rounded).weight(.bold))
+                                    Spacer()
+                                    Text("\(group.presets.count)").font(.caption).foregroundStyle(.secondary)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .tint(TunerTheme.accent)
+                            .padding(14)
+                            .background(TunerTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+                            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(TunerTheme.hairline))
+                        } else {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text(group.name).tunerSectionTitle()
+                                ForEach(group.presets) { preset in
+                                    row(preset, tag: tag(for: preset, group: group.name))
+                                }
+                            }
                         }
                     }
                 }
