@@ -154,3 +154,16 @@ func runTuningPresetChecks(_ runner: CheckRunner) {
         "Nashville lowest target is E3"
     )
 }
+
+func runTuningSearchChecks(_ runner: CheckRunner) {
+    runner.group("Tuning search")
+    runner.expect(TuningSearch.matches(.dadgad, query: "dad-gad"), "tuning name normalization")
+    runner.expect(TuningSearch.matches(.openG, query: "DGDGBD"), "pitch classes without octave numbers")
+    runner.expect(TuningSearch.matches(.openG, query: "open"), "name search")
+    runner.expect(TuningSearch.matches(.dadgad, query: "page", labels: ["Associated with Jimmy Page"]), "artist alias")
+    runner.expect(TuningSearch.matches(.openG, query: "slide", labels: ["Blues / Slide"]), "genre alias")
+    runner.expect(TuningSearch.matches(.ukulele, query: "ukulele"), "instrument")
+    runner.expect(TuningSearch.matches(.ukuleleLowG, query: "low g"), "explicit alias")
+    runner.expect(TuningSearch.matches(.halfStepDown, query: "Eb standard"), "flat notation")
+    runner.expect(!TuningSearch.matches(.standardGuitar, query: "ukulele"), "unrelated query")
+}

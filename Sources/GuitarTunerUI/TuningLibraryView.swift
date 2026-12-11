@@ -30,7 +30,7 @@ struct TuningLibraryView: View {
         Group(name: name, presets: presets)
     }
 
-    private var groups: [Group] {
+    private func groups(for category: String) -> [Group] {
         let builtIn = TuningPreset.all
         switch category {
         case "Favorites": return [group("Favorites", list(quick.favoriteTunings))]
@@ -83,13 +83,17 @@ struct TuningLibraryView: View {
 
     private var filteredGroups: [Group] {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        return groups.compactMap { group in
-            let presets = group.presets.filter { preset in
-                text.isEmpty || [preset.name, preset.instrument, group.name, preset.strings.map(\.noteName).joined(separator: " ")]
-                    .contains { $0.localizedCaseInsensitiveContains(text) }
-            }
-            return presets.isEmpty ? nil : Group(name: group.name, presets: presets)
+        if text.isEmpty { return groups(for: category).filter { !$0.presets.isEmpty } }
+
+        let indexGroups = ["Instrument", "Artist", "Musical structure", "Genre / use case"]
+            .flatMap { groups(for: $0) }
+        let matches = all.filter { preset in
+            let labels = indexGroups.filter { group in
+                group.presets.contains { $0.id == preset.id }
+            }.map(\.name)
+            return TuningSearch.matches(preset, query: text, labels: labels)
         }
+        return matches.isEmpty ? [] : [group("Search results", matches)]
     }
 
     var body: some View {
@@ -150,7 +154,7 @@ struct TuningLibraryView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Search tunings, instruments or notes", text: $query)
+                TextField("Search tunings, notes, artists or styles", text: $query)
                     .textFieldStyle(.plain)
             }.padding(12).tunerInset()
 
@@ -181,7 +185,7 @@ struct TuningLibraryView: View {
     }
 
     private func tag(for preset: TuningPreset, group: String) -> String {
-        guard group == "All tunings" || group == "Favorites" || group == "Recent" else { return group }
+        guard group == "All tunings" || group == "Favorites" || group == "Recent" || group == "Search results" else { return group }
         if controller.customPresets.contains(where: { $0.id == preset.id }) { return "Custom" }
         if preset.isChromatic { return "Chromatic" }
         if preset.id.contains("drop") { return "Drop" }
