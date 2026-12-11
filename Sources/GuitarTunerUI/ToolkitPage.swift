@@ -7,7 +7,7 @@ struct ToolkitPage<Content: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text(title).toolkitPageTitle()
+                Text(title, bundle: ToolkitStrings.bundle).toolkitPageTitle()
                     .padding(.bottom, 4)
                 content
             }
@@ -30,7 +30,7 @@ struct ToolkitSection<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let title {
-                Text(title).tunerSectionTitle().accessibilityAddTraits(.isHeader)
+                Text(title, bundle: ToolkitStrings.bundle).tunerSectionTitle().accessibilityAddTraits(.isHeader)
             }
             content
         }
@@ -90,7 +90,7 @@ struct ToolkitChoiceGroup<Value: Hashable, Choice: View>: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 116), spacing: 5)], spacing: 5) { choices }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text(title))
+        .accessibilityLabel(Text(title, bundle: ToolkitStrings.bundle))
     }
 
     private var choices: some View {
@@ -138,7 +138,7 @@ struct ToolkitMetric: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(title).tunerSectionTitle()
+            Text(title, bundle: ToolkitStrings.bundle).tunerSectionTitle()
             Text(value).font(.title2.weight(.semibold).monospacedDigit())
         }
         .frame(maxWidth: .infinity, alignment: .leading)

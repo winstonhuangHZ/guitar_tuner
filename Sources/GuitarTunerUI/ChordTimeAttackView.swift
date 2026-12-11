@@ -94,7 +94,7 @@ struct ChordTimeAttackView: View {
             VStack {
                 HStack {
                     Spacer()
-                    Button("Done") { showsLearning = false }.padding()
+                    Button(ToolkitStrings.text("Done")) { showsLearning = false }.padding()
                 }
                 LearningView(controller: controller, modes: LearningMode.games)
             }
@@ -103,14 +103,14 @@ struct ChordTimeAttackView: View {
 
     private var setup: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Recognise as many chords as you can.")
-            Button("Untimed learning") { showsLearning = true }
-            Text("\(input.tuning.name) · \(input.capo == 0 ? "No capo" : "Capo \(input.capo)")")
+            Text(ToolkitStrings.text("Recognise as many chords as you can."))
+            Button(ToolkitStrings.text("Untimed learning")) { showsLearning = true }
+            Text(input.tuning.name + " · " + (input.capo == 0 ? ToolkitStrings.text("No capo") : ToolkitStrings.format("Capo %@", input.capo.formatted())))
                 .foregroundStyle(.secondary)
             if loadedInput != input {
-                ProgressView("Finding playable chords…")
+                ProgressView(ToolkitStrings.text("Finding playable chords…"))
             } else {
-                Text("What to practise").tunerSectionTitle()
+                Text(ToolkitStrings.text("What to practise")).tunerSectionTitle()
                 ForEach(Pack.allCases, id: \.self) { option in
                     let names = pool(for: option).keys.sorted()
                     Button {
@@ -119,9 +119,9 @@ struct ChordTimeAttackView: View {
                     } label: {
                         HStack {
                             VStack(alignment: .leading) {
-                                Text(option.rawValue).font(.headline)
-                                Text(names.isEmpty ? "No playable chords" :
-                                     "\(names.count) chords · " + names.prefix(8).joined(separator: ", "))
+                                Text(ToolkitStrings.text(option.rawValue)).font(.headline)
+                                Text(names.isEmpty ? ToolkitStrings.text("No playable chords") :
+                                     ToolkitStrings.playableChordCount(names.count) + " · " + names.prefix(8).joined(separator: ", "))
                                     .font(.caption)
                             }
                             Spacer()
@@ -133,12 +133,12 @@ struct ChordTimeAttackView: View {
                     .buttonStyle(ToolkitButtonStyle(prominent: pack == option))
                     .accessibilityAddTraits(pack == option ? .isSelected : [])
                 }
-                ToolkitChoiceGroup(title: "Challenge duration", selection: $duration, values: [30, 60, 120]) { Text("\($0) sec") }
+                ToolkitChoiceGroup(title: "Challenge duration", selection: $duration, values: [30, 60, 120]) { Text(Duration.seconds($0).formatted(.units(allowed: [.seconds], width: .abbreviated))) }
                 if pool.count < 2 {
-                    Text("Choose a pack with at least two playable chords for this tuning.")
+                    Text(ToolkitStrings.text("Choose a pack with at least two playable chords for this tuning."))
                         .foregroundStyle(.secondary)
                 }
-                Button("Start") { start() }
+                Button(ToolkitStrings.text("Start")) { start() }
                     .buttonStyle(ToolkitButtonStyle(prominent: true))
                     .disabled(pool.count < 2)
             }
@@ -147,10 +147,10 @@ struct ChordTimeAttackView: View {
 
     private var customSetup: some View {
         ToolkitPage(title: "Custom selection") {
-            Picker("Position", selection: $customPosition) {
-                Text("Any").tag(0)
-                Text("Positions 1–4").tag(1)
-                Text("Higher positions").tag(2)
+            Picker(ToolkitStrings.text("Position"), selection: $customPosition) {
+                Text(ToolkitStrings.text("Any")).tag(0)
+                Text(ToolkitStrings.text("Positions 1–4")).tag(1)
+                Text(ToolkitStrings.text("Higher positions")).tag(2)
             }
             ForEach((catalog[.all] ?? [:]).keys.sorted(), id: \.self) { name in
                 let selected = Set(customChords.split(separator: "|").map(String.init))
@@ -163,7 +163,7 @@ struct ChordTimeAttackView: View {
                     }
                 ))
             }
-            Button("Done") { showsCustom = false }.buttonStyle(ToolkitButtonStyle(prominent: true))
+            Button(ToolkitStrings.text("Done")) { showsCustom = false }.buttonStyle(ToolkitButtonStyle(prominent: true))
         }
     }
 
@@ -182,10 +182,10 @@ struct ChordTimeAttackView: View {
             if session.finished {
                 let best = PracticeJournal.shared.games.filter { $0.game == .timeAttack && $0.configuration == bestKey }
                     .compactMap { $0.metrics["score"] }.max() ?? session.score
-                Text("Time’s up")
-                Text("\(session.score / 10) correct of \(session.answered) · Longest streak \(session.longestStreak)")
-                Text("Personal best \(best)")
-                Button("Play again") { start() }.buttonStyle(ToolkitButtonStyle(prominent: true))
+                Text(ToolkitStrings.text("Time’s up"))
+                Text(ToolkitStrings.format("%@ correct of %@ · Longest streak %@", (session.score / 10).formatted(), session.answered.formatted(), session.longestStreak.formatted()))
+                Text(ToolkitStrings.format("Personal best: %@", best.formatted()))
+                Button(ToolkitStrings.text("Play again")) { start() }.buttonStyle(ToolkitButtonStyle(prominent: true))
             } else {
                 if session.running {
                     if let diagram {
@@ -200,19 +200,19 @@ struct ChordTimeAttackView: View {
                             answerButton(index, session: session)
                         }
                     }
-                    Text(session.feedback.isEmpty ? "Choose the chord shown." : session.feedback)
+                    Text(localizedFeedback(session.lastFeedback))
                         .frame(minHeight: 36)
                         .accessibilityAddTraits(.updatesFrequently)
                     HStack {
-                        Button("Pause") { game?.pause(at: now) }
-                        Button("Skip") { submit(nil, for: session.attempt) }
+                        Button(ToolkitStrings.text("Pause")) { game?.pause(at: now) }
+                        Button(ToolkitStrings.text("Skip")) { submit(nil, for: session.attempt) }
                     }
                 } else {
-                    Text("Paused")
-                    Button("Resume") { game?.resume(at: now) }
+                    Text(ToolkitStrings.text("Paused"))
+                    Button(ToolkitStrings.text("Resume")) { game?.resume(at: now) }
                 }
             }
-            Button(session.finished ? "Back to setup" : "Quit") { game = nil }
+            Button(ToolkitStrings.text(session.finished ? "Back to setup" : "Quit")) { game = nil }
         }
         .buttonStyle(ToolkitButtonStyle())
         #if os(macOS)
@@ -256,6 +256,15 @@ struct ChordTimeAttackView: View {
             .frame(maxWidth: .infinity, minHeight: 48)
         }
         .buttonStyle(ToolkitButtonStyle())
+    }
+
+    private func localizedFeedback(_ feedback: ChordTimeAttack.Feedback?) -> String {
+        switch feedback {
+        case .correct: ToolkitStrings.text("Correct!")
+        case .skipped(let answer): ToolkitStrings.format("Skipped. Answer: %@.", answer)
+        case .incorrect(let answer): ToolkitStrings.format("Incorrect. Answer: %@.", answer)
+        case nil: ToolkitStrings.text("Choose the chord shown.")
+        }
     }
 
     private func start() {

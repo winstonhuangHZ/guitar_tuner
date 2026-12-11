@@ -28,13 +28,13 @@ public struct LevelMeterView: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Input level").tunerSectionTitle()
+                Text(ToolkitStrings.text("Input level")).tunerSectionTitle()
                 Spacer()
                 Text(TunerFormat.decibels(rms: rms))
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(isSignalPresent ? .primary : .secondary)
                 if isSignalPresent {
-                    Text("· clarity \(Int((clarity * 100).rounded()))%")
+                    Text(ToolkitStrings.format("Clarity: %@", clarity.formatted(.percent.precision(.fractionLength(0)))))
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(clarity >= 0.75 ? TunerTheme.inTune : .secondary)
                 }
@@ -69,7 +69,7 @@ public struct LevelMeterView: View {
             .frame(height: 16)
 
             HStack {
-                Text("gate \(TunerFormat.decibels(rms: gate))")
+                Text(ToolkitStrings.format("Gate: %@", TunerFormat.decibels(rms: gate)))
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(.secondary)
                 Spacer()

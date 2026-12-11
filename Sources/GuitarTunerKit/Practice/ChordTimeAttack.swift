@@ -20,7 +20,19 @@ public struct ChordTimeAttack {
     public private(set) var longestStreak = 0
     public private(set) var answered = 0
     public private(set) var skipped = 0
-    public private(set) var feedback = ""
+    public enum Feedback: Equatable {
+        case correct, skipped(answer: String), incorrect(answer: String)
+    }
+
+    public private(set) var lastFeedback: Feedback?
+    public var feedback: String {
+        switch lastFeedback {
+        case .correct: "Correct!"
+        case .skipped(let answer): "Skipped. Answer: \(answer)."
+        case .incorrect(let answer): "Incorrect. Answer: \(answer)."
+        case nil: ""
+        }
+    }
     public private(set) var number = 0
     public var attempt: Attempt { Attempt(run: id, number: number) }
     public var running: Bool { deadline != nil }
@@ -61,10 +73,10 @@ public struct ChordTimeAttack {
             score += 10
             streak += 1
             longestStreak = max(streak, longestStreak)
-            feedback = "Correct!"
+            lastFeedback = .correct
         } else {
             streak = 0
-            feedback = answer == nil ? "Skipped. Answer: \(target)." : "Incorrect. Answer: \(target)."
+            lastFeedback = answer == nil ? .skipped(answer: target) : .incorrect(answer: target)
         }
         if answer == nil { skipped += 1 }
         answered += 1

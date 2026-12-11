@@ -30,17 +30,17 @@ struct PitchChallengeView: View {
         ToolkitPage(title: "Pitch Challenge") {
             if let round {
                 if answered == trialCount {
-                    Text("\(correctByOffset.values.reduce(0, +)) / \(answered - skipped) correct · \(skipped) skipped · \(replayCount) replays")
+                    Text(ToolkitStrings.format("%@ / %@ correct · %@ skipped · %@ replays", correctByOffset.values.reduce(0, +).formatted(), (answered - skipped).formatted(), skipped.formatted(), replayCount.formatted()))
                         .font(.headline)
                     ForEach(PitchChallengeRound.offsets, id: \.self) { offset in
                         if let total = totalByOffset[offset] {
-                            Text("\(offset)¢ · \(correctByOffset[offset, default: 0]) / \(total) correct")
+                            Text(ToolkitStrings.format("%@¢ · %@ / %@ correct", offset.formatted(), correctByOffset[offset, default: 0].formatted(), total.formatted()))
                         }
                     }
-                    Button("Play again") { start() }.buttonStyle(ToolkitButtonStyle(prominent: true))
+                    Button(ToolkitStrings.text("Play again")) { start() }.buttonStyle(ToolkitButtonStyle(prominent: true))
                 } else if paused {
-                    Text("Paused")
-                    Button("Resume") { paused = false }
+                    Text(ToolkitStrings.text("Paused"))
+                    Button(ToolkitStrings.text("Resume")) { paused = false }
                 } else {
                     ToolkitSection {
                         HStack(spacing: 14) {
@@ -48,20 +48,20 @@ struct PitchChallengeView: View {
                             Text("A → B").font(.largeTitle.weight(.semibold))
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        Text("Is B higher or lower?").font(.headline)
-                        Button(plays == 0 ? "Play A → B" : "Replay A → B", systemImage: "speaker.wave.2") {
+                        Text(ToolkitStrings.text("Is B higher or lower?")).font(.headline)
+                        Button(ToolkitStrings.text(plays == 0 ? "Play A → B" : "Replay A → B"), systemImage: "speaker.wave.2") {
                             play()
                         }
                         .buttonStyle(ToolkitButtonStyle(prominent: true))
                         .disabled(playback != nil)
-                        if playback != nil { Text("Listening…") }
+                        if playback != nil { Text(ToolkitStrings.text("Listening…")) }
                     }
                     HStack {
                         Button { answer(higher: false) } label: {
-                            Label("Lower", systemImage: "arrow.down").frame(maxWidth: .infinity, minHeight: 44)
+                            Label(ToolkitStrings.text("Lower"), systemImage: "arrow.down").frame(maxWidth: .infinity, minHeight: 44)
                         }
                         Button { answer(higher: true) } label: {
-                            Label("Higher", systemImage: "arrow.up").frame(maxWidth: .infinity, minHeight: 44)
+                            Label(ToolkitStrings.text("Higher"), systemImage: "arrow.up").frame(maxWidth: .infinity, minHeight: 44)
                         }
                     }
                     .buttonStyle(ToolkitButtonStyle())
@@ -73,24 +73,24 @@ struct PitchChallengeView: View {
                                 .background(round.cents == offset ? TunerTheme.track : .clear)
                         }
                     }
-                    Text("Question \(answered + 1) of \(trialCount)")
+                    Text(ToolkitStrings.format("Question %@ of %@", (answered + 1).formatted(), trialCount.formatted()))
                     HStack {
-                        Button("Pause") { pause() }
-                        Button("Skip") { finishTrial(skipping: true) }
+                        Button(ToolkitStrings.text("Pause")) { pause() }
+                        Button(ToolkitStrings.text("Skip")) { finishTrial(skipping: true) }
                     }
-                    if !feedback.isEmpty { Text(feedback) }
-                    if let error { Text(error).foregroundStyle(.secondary) }
+                    if !feedback.isEmpty { Text(ToolkitStrings.text(feedback)) }
+                    if let error { Text(ToolkitStrings.text(error)).foregroundStyle(.secondary) }
                 }
-                Button("End round") { reset() }
+                Button(ToolkitStrings.text("End round")) { reset() }
             } else {
-                Text("Pitch difference").tunerSectionTitle()
+                Text(ToolkitStrings.text("Pitch difference")).tunerSectionTitle()
                 ToolkitChoiceGroup(title: "Pitch difference", selection: $fixed, values: [0] + PitchChallengeRound.offsets) {
-                    Text($0 == 0 ? "Adaptive" : "\($0)¢")
+                    Text($0 == 0 ? ToolkitStrings.text("Adaptive") : "\($0.formatted())¢")
                 }
-                Slider(value: $volume, in: 0...1) { Text("Playback volume") }
-                Button("Start") { start() }.buttonStyle(ToolkitButtonStyle(prominent: true))
+                Slider(value: $volume, in: 0...1) { Text(ToolkitStrings.text("Playback volume")) }
+                Button(ToolkitStrings.text("Start")) { start() }.buttonStyle(ToolkitButtonStyle(prominent: true))
                 if let last = PracticeJournal.shared.games.first(where: { $0.game == .pitch }) {
-                    Text("Last round · \(last.correct) / \(last.total - last.skipped) correct").foregroundStyle(.secondary)
+                    Text(ToolkitStrings.format("Last round · %@ / %@ correct", last.correct.formatted(), (last.total - last.skipped).formatted())).foregroundStyle(.secondary)
                 }
             }
         }
@@ -180,7 +180,12 @@ struct PitchChallengeView: View {
         guard listened, playback == nil, let round, answered < trialCount else { return }
         let actual = pair[1] > pair[0]
         let correct = higher == actual
-        feedback = "\(correct ? "Correct" : "Incorrect") · B was \(actual ? "higher" : "lower")"
+        switch (correct, actual) {
+        case (true, true): feedback = "Correct · B was higher"
+        case (true, false): feedback = "Correct · B was lower"
+        case (false, true): feedback = "Incorrect · B was higher"
+        case (false, false): feedback = "Incorrect · B was lower"
+        }
         totalByOffset[round.cents, default: 0] += 1
         if correct { correctByOffset[round.cents, default: 0] += 1 }
         self.round?.record(correct: correct)

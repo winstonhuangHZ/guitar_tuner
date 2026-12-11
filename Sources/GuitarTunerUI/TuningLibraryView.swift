@@ -99,7 +99,7 @@ struct TuningLibraryView: View {
             let labels = indexGroups.filter { group in
                 group.presets.contains { $0.id == preset.id }
             }.map(\.name)
-            return TuningSearch.matches(preset, query: text, labels: labels)
+            return TuningSearch.matches(preset, query: text, labels: labels + labels.map(ToolkitStrings.text) + [ToolkitStrings.text(preset.instrument)])
         }
         return matches.isEmpty ? [] : [group("Search results", matches)]
     }
@@ -130,7 +130,7 @@ struct TuningLibraryView: View {
                 HStack(spacing: 5) { categoryButtons }
             }
             .scrollIndicators(.hidden)
-            .accessibilityLabel("Tuning categories")
+            .accessibilityLabel(ToolkitStrings.text("Tuning categories"))
             content
             #endif
         }
@@ -146,8 +146,8 @@ struct TuningLibraryView: View {
         }) {
             CustomTuningEditor(controller: controller, preset: editing)
         }
-        .confirmationDialog("Delete this custom tuning?", isPresented: $confirmsDelete) {
-            Button("Delete", role: .destructive) {
+        .confirmationDialog(ToolkitStrings.text("Delete this custom tuning?"), isPresented: $confirmsDelete) {
+            Button(ToolkitStrings.text("Delete"), role: .destructive) {
                 if let selected { controller.deleteCustomPreset(id: selected.id) }
                 selected = nil
             }
@@ -156,18 +156,18 @@ struct TuningLibraryView: View {
 
     private var libraryTitle: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Tuning Library").toolkitPageTitle()
-            Text("Current · \(controller.preset.name)").font(.caption).foregroundStyle(.secondary)
+            Text(ToolkitStrings.text("Tuning Library")).toolkitPageTitle()
+            Text(ToolkitStrings.format("Current · %@", controller.preset.name)).font(.caption).foregroundStyle(.secondary)
         }
     }
 
     private var headerActions: some View {
         HStack(spacing: 8) {
-            Button("New tuning", systemImage: "plus") {
+            Button(ToolkitStrings.text("New tuning"), systemImage: "plus") {
                 editing = nil
                 editorPresented = true
             }
-            Button("Done") { dismiss() }
+            Button(ToolkitStrings.text("Done")) { dismiss() }
         }
         .buttonStyle(ToolkitButtonStyle())
         .fixedSize()
@@ -182,7 +182,7 @@ struct TuningLibraryView: View {
     private var categoryButtons: some View {
         ForEach(categories, id: \.self) { item in
             Button { category = item } label: {
-                Text(item).frame(maxWidth: .infinity, alignment: .leading)
+                Text(ToolkitStrings.text(item)).frame(maxWidth: .infinity, alignment: .leading)
             }
             .buttonStyle(ToolkitButtonStyle(prominent: category == item))
             .accessibilityAddTraits(category == item ? .isSelected : [])
@@ -193,7 +193,7 @@ struct TuningLibraryView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Search tunings, notes, artists or styles", text: $query)
+                TextField(ToolkitStrings.text("Search tunings, notes, artists or styles"), text: $query)
                     .textFieldStyle(.plain)
                     .focused($searchFocused)
                 if !query.isEmpty {
@@ -204,7 +204,7 @@ struct TuningLibraryView: View {
                         Image(systemName: "xmark.circle.fill")
                     }
                     .buttonStyle(ToolkitButtonStyle())
-                    .accessibilityLabel("Clear search")
+                    .accessibilityLabel(ToolkitStrings.text("Clear search"))
                 }
             }
             .padding(10)
@@ -215,14 +215,14 @@ struct TuningLibraryView: View {
                     .allowsHitTesting(false)
             }
 
-            Text(category).tunerSectionTitle()
+            Text(ToolkitStrings.text(category)).tunerSectionTitle()
 
 
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 16) {
                     if filteredGroups.isEmpty {
                         Text(category == "Favorites" && query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                             ? "No favorite tunings yet" : "No tunings found")
+                             ? ToolkitStrings.text("No favorite tunings yet") : ToolkitStrings.text("No tunings found"))
                             .foregroundStyle(.secondary).padding()
                     }
                     ForEach(filteredGroups) { group in
@@ -232,7 +232,7 @@ struct TuningLibraryView: View {
                         } else {
                             VStack(alignment: .leading, spacing: 8) {
                                 if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                                    Text(group.name).tunerSectionTitle()
+                                    Text(ToolkitStrings.text(group.name)).tunerSectionTitle()
                                 }
                                 ForEach(group.presets) { preset in
                                     row(preset, tag: tag(for: preset, group: group.name))
@@ -268,7 +268,7 @@ struct TuningLibraryView: View {
             }.padding(.top, 10)
         } label: {
             HStack {
-                Text(group.name).font(.system(.body, design: .rounded).weight(.bold))
+                Text(ToolkitStrings.text(group.name)).font(.system(.body, design: .rounded).weight(.bold))
                 Spacer()
                 Text("\(group.presets.count)").font(.caption).foregroundStyle(.secondary)
             }
@@ -294,7 +294,7 @@ struct TuningLibraryView: View {
             }.padding(.top, 10)
         } label: {
             HStack {
-                Text(group.name).font(.body.weight(.semibold))
+                Text(ToolkitStrings.text(group.name)).font(.body.weight(.semibold))
                 Spacer()
                 Text("\(group.presets.count)").font(.caption).foregroundStyle(.secondary)
             }
@@ -325,15 +325,15 @@ struct TuningLibraryView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
                         Text(preset.name).font(.body.weight(.semibold))
-                        if controller.preset.id == preset.id { Text("Current").font(.caption).foregroundStyle(.secondary) }
+                        if controller.preset.id == preset.id { Text(ToolkitStrings.text("Current")).font(.caption).foregroundStyle(.secondary) }
                     }
-                    Text(preset.isChromatic ? "Chromatic" : preset.strings.map(\.noteName).joined(separator: " · "))
+                    Text(preset.isChromatic ? ToolkitStrings.text("Chromatic") : preset.strings.map(\.noteName).joined(separator: " · "))
                         .font(.caption.monospaced()).foregroundStyle(.secondary)
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 4) {
-                    Text(preset.instrument).font(.caption.weight(.medium))
-                    Text(tag).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                    Text(ToolkitStrings.text(preset.instrument)).font(.caption.weight(.medium))
+                    Text(ToolkitStrings.text(tag)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                 }
                 if quick.favoriteTunings.contains(preset.id) { Image(systemName: "star.fill").font(.caption) }
             }
@@ -348,26 +348,26 @@ struct TuningLibraryView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(preset.name).font(.system(.headline, design: .rounded))
-                    Text(preset.instrument).font(.caption).foregroundStyle(.secondary)
+                    Text(ToolkitStrings.text(preset.instrument)).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button {
                     quick.toggleFavorite(tuning: preset)
                 } label: {
-                    Label(quick.favoriteTunings.contains(preset.id) ? "Remove favorite" : "Favorite",
+                    Label(quick.favoriteTunings.contains(preset.id) ? ToolkitStrings.text("Remove favorite") : ToolkitStrings.text("Favorite"),
                           systemImage: quick.favoriteTunings.contains(preset.id) ? "star.fill" : "star")
                 }.buttonStyle(ToolkitButtonStyle())
             }
-            Text(preset.isChromatic ? "Tracks the nearest semitone" : preset.strings.map(\.detailedName).joined(separator: "  ·  "))
+            Text(preset.isChromatic ? ToolkitStrings.text("Tracks the nearest semitone") : preset.strings.map(\.detailedName).joined(separator: "  ·  "))
                 .font(.caption).foregroundStyle(.secondary)
             HStack {
-                Button("Use tuning") {
+                Button(ToolkitStrings.text("Use tuning")) {
                     controller.preset = preset
                     dismiss()
                 }.buttonStyle(ToolkitButtonStyle(prominent: true))
                 if controller.customPresets.contains(where: { $0.id == preset.id }) {
-                    Button("Edit") { editing = preset; editorPresented = true }.buttonStyle(ToolkitButtonStyle())
-                    Button("Delete", role: .destructive) { confirmsDelete = true }.buttonStyle(ToolkitButtonStyle())
+                    Button(ToolkitStrings.text("Edit")) { editing = preset; editorPresented = true }.buttonStyle(ToolkitButtonStyle())
+                    Button(ToolkitStrings.text("Delete"), role: .destructive) { confirmsDelete = true }.buttonStyle(ToolkitButtonStyle())
                 }
             }
         }.tunerCard()

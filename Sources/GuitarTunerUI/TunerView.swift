@@ -38,9 +38,9 @@ public struct TunerView: View {
                     TunerLiveGauge(controller: controller)
                     if let suggestion = controller.suggestedString {
                         HStack {
-                            Text("Are you tuning \(suggestion.detailedName)?")
+                            Text(ToolkitStrings.format("Are you tuning %@?", suggestion.detailedName))
                             Spacer()
-                            Button("Select") { controller.stringSelection = .locked(suggestion.id) }
+                            Button(ToolkitStrings.text("Select")) { controller.stringSelection = .locked(suggestion.id) }
                         }
                         .font(.caption)
                         .tunerCard()
@@ -56,7 +56,7 @@ public struct TunerView: View {
                     .tunerCard()
                     TunerControlsView(controller: controller)
                         .tunerCard()
-                    DisclosureGroup("Signal details") {
+                    DisclosureGroup(ToolkitStrings.text("Signal details")) {
                         VStack(spacing: 16) {
                             LevelMeterView(
                                 level: controller.reading.level,
@@ -83,7 +83,7 @@ public struct TunerView: View {
         }
         .sheet(isPresented: $showsSignalDetails) {
             VStack(alignment: .leading, spacing: 16) {
-                HStack { Text("Signal details").font(.title2.weight(.semibold)); Spacer(); Button("Done") { showsSignalDetails = false } }
+                HStack { Text(ToolkitStrings.text("Signal details")).font(.title2.weight(.semibold)); Spacer(); Button(ToolkitStrings.text("Done")) { showsSignalDetails = false } }
                 LevelMeterView(level: controller.reading.level, rms: controller.reading.rms, gate: controller.reading.gate, clarity: controller.reading.clarity, isSignalPresent: controller.reading.isSignalPresent).tunerCard()
                 spectrumCard
                 historyCard
@@ -137,7 +137,7 @@ public struct TunerView: View {
             VStack(spacing: 16) {
                 HStack {
                     header
-                    Button("Signal details", systemImage: "waveform.path") { showsSignalDetails = true }
+                    Button(ToolkitStrings.text("Signal details"), systemImage: "waveform.path") { showsSignalDetails = true }
                         .buttonStyle(ToolkitButtonStyle())
                 }
                 if let message = statusMessage { statusBanner(message) }
@@ -166,12 +166,12 @@ public struct TunerView: View {
     private var header: some View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Tuner")
+                Text(ToolkitStrings.text("Tuner"))
                     .toolkitPageTitle()
                 HStack(spacing: 6) {
-                    Text("\(controller.inputMode.displayName) mode")
+                    Text(ToolkitStrings.format("Input mode: %@", ToolkitStrings.text(controller.inputMode.displayName)))
                     if controller.capoFret > 0 {
-                        Text("· capo \(controller.capoFret)")
+                        Text(ToolkitStrings.format("Capo %@", controller.capoFret.formatted()))
                             .foregroundStyle(TunerTheme.accent)
                     }
                 }
@@ -195,7 +195,7 @@ public struct TunerView: View {
             Circle()
                 .fill(tone)
                 .frame(width: 8, height: 8)
-            Text(statusText)
+            Text(ToolkitStrings.text(statusText))
                 .font(.caption.weight(.medium))
                 .foregroundStyle(.secondary)
         }
@@ -219,9 +219,9 @@ public struct TunerView: View {
     private var historyCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Stability").tunerSectionTitle()
+                Text(ToolkitStrings.text("Stability")).tunerSectionTitle()
                 Spacer()
-                Text("last 5 s")
+                Text(ToolkitStrings.text("last 5 s"))
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
             }
@@ -236,7 +236,7 @@ public struct TunerView: View {
     private var spectrumCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Spectrum").tunerSectionTitle()
+                Text(ToolkitStrings.text("Spectrum")).tunerSectionTitle()
                 Spacer()
                 Text(spectrumDetail)
                     .font(.caption2.monospacedDigit())
@@ -246,12 +246,12 @@ public struct TunerView: View {
                 snapshot: controller.spectrum,
                 fundamental: controller.reading.frequency,
                 isActive: controller.isRunning,
-                placeholder: spectrumPlaceholder
+                placeholder: ToolkitStrings.text(spectrumPlaceholder)
             )
             HStack(spacing: 12) {
-                Label("fundamental", systemImage: "line.diagonal")
+                Label(ToolkitStrings.text("fundamental"), systemImage: "line.diagonal")
                     .foregroundStyle(TunerTheme.inTune)
-                Label("harmonics", systemImage: "line.diagonal")
+                Label(ToolkitStrings.text("harmonics"), systemImage: "line.diagonal")
                     .foregroundStyle(.tertiary)
                 Spacer()
             }
@@ -262,9 +262,9 @@ public struct TunerView: View {
 
     private var spectrumDetail: String {
         guard let peak = controller.spectrum.peakFrequency else {
-            return "filtered input"
+            return ToolkitStrings.text("filtered input")
         }
-        return "strongest partial \(TunerFormat.frequency(peak))"
+        return ToolkitStrings.format("Strongest partial: %@", TunerFormat.frequency(peak))
     }
 
     private var spectrumPlaceholder: String {
@@ -285,9 +285,9 @@ public struct TunerView: View {
     private var footer: some View {
         VStack(spacing: 4) {
             if controller.sampleRate > 0 {
-                Text(String(format: "%.1f kHz · analysis window 4096 samples · NSDF autocorrelation", controller.sampleRate / 1000))
+                Text(ToolkitStrings.format("%.1f kHz · analysis window 4096 samples · NSDF autocorrelation", controller.sampleRate / 1000))
             }
-            Text("Microphone audio never leaves the device and is not recorded.")
+            Text(ToolkitStrings.text("Microphone audio never leaves the device and is not recorded."))
         }
         .font(.caption2)
         .foregroundStyle(.tertiary)
@@ -303,18 +303,18 @@ public struct TunerView: View {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundStyle(TunerTheme.sharp)
             VStack(alignment: .leading, spacing: 8) {
-                Text(message)
+                Text(ToolkitStrings.text(message))
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
                     if controller.status == .permissionDenied {
-                        Button("Open microphone settings") {
+                        Button(ToolkitStrings.text("Open microphone settings")) {
                             openMicrophoneSettings()
                         }
                         .buttonStyle(ToolkitButtonStyle())
                         .controlSize(.small)
                     }
-                    Button("Try again") {
+                    Button(ToolkitStrings.text("Try again")) {
                         Task { await controller.requestCapture(for: captureOwner, workload: .spectrum) }
                     }
                     .buttonStyle(ToolkitButtonStyle(prominent: true))
@@ -357,9 +357,9 @@ private struct MacLiveTunerPanel: View {
             TunerLiveGauge(controller: controller).frame(maxHeight: 310)
             if let suggestion = controller.suggestedString {
                 HStack {
-                    Text("Tuning \(suggestion.detailedName)?")
+                    Text(ToolkitStrings.format("Are you tuning %@?", suggestion.detailedName))
                     Spacer()
-                    Button("Select") { controller.stringSelection = .locked(suggestion.id) }
+                    Button(ToolkitStrings.text("Select")) { controller.stringSelection = .locked(suggestion.id) }
                 }.font(.caption)
             }
             TunerPrimaryButton(controller: controller, wantsCapture: $wantsCapture, owner: owner)
@@ -421,7 +421,7 @@ private struct TunerPrimaryButton: View {
                 } else {
                     Image(systemName: wantsCapture && controller.isRunning ? "stop.fill" : "waveform")
                 }
-                Text(wantsCapture && controller.isRunning ? "Stop listening" : "Start tuning")
+                Text(ToolkitStrings.text(wantsCapture && controller.isRunning ? "Stop listening" : "Start tuning"))
                     .fontWeight(.semibold)
             }
             .frame(maxWidth: .infinity)

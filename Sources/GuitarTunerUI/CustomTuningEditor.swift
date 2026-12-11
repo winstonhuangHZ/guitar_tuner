@@ -17,17 +17,17 @@ struct CustomTuningEditor: View {
 
     var body: some View {
         ToolkitPage(title: preset == nil ? "New tuning" : "Edit tuning") {
-            TextField("Tuning name", text: $name)
+            TextField(ToolkitStrings.text("Tuning name"), text: $name)
                 .textFieldStyle(.plain)
                 .padding(12)
                 .tunerInset()
-            Text("Choose each open-string note, from the thickest string to the thinnest.")
+            Text(ToolkitStrings.text("Choose each open-string note, from the thickest string to the thinnest."))
                 .font(.caption).foregroundStyle(.secondary)
             ForEach(notes.indices, id: \.self) { index in
                 HStack {
-                    Text("String \(notes.count - index)")
+                    Text(ToolkitStrings.format("String %@", (notes.count - index).formatted()))
                     Spacer()
-                    Picker("String \(notes.count - index)", selection: $notes[index]) {
+                    Picker(ToolkitStrings.format("String %@", (notes.count - index).formatted()), selection: $notes[index]) {
                         ForEach(23...88, id: \.self) { midi in
                             Text(Note(midiNumber: midi).description()).tag(midi)
                         }
@@ -35,17 +35,17 @@ struct CustomTuningEditor: View {
                     Button(role: .destructive) { notes.remove(at: index) } label: {
                         Image(systemName: "minus.circle")
                     }
-                    .accessibilityLabel("Remove string \(notes.count - index)")
+                    .accessibilityLabel(ToolkitStrings.format("Remove string %@", (notes.count - index).formatted()))
                     .disabled(notes.count <= 1)
                 }
             }
-            Button("Add string") { notes.append(notes.last ?? 64) }.disabled(notes.count >= 8)
-            Text("Large pitch changes may require different string gauges. Raise tension slowly.")
+            Button(ToolkitStrings.text("Add string")) { notes.append(notes.last ?? 64) }.disabled(notes.count >= 8)
+            Text(ToolkitStrings.text("Large pitch changes may require different string gauges. Raise tension slowly."))
                 .font(.caption).foregroundStyle(.secondary)
             HStack {
                 Spacer()
-                Button("Cancel") { dismiss() }
-                Button("Save") {
+                Button(ToolkitStrings.text("Cancel")) { dismiss() }
+                Button(ToolkitStrings.text("Save")) {
                     controller.saveCustomPreset(id: preset?.id, name: name, midiNumbers: notes)
                     dismiss()
                 }

@@ -43,21 +43,21 @@ struct FretboardHuntView: View {
 
     var body: some View {
         ToolkitPage(title: "Fretboard Hunt") {
-            Text("\(controller.preset.name) · Capo \(controller.capoFret) · Frets \(lowerFret)–\(upperFret)")
+            Text(ToolkitStrings.format("%@ · Capo %@ · Frets %@–%@", controller.preset.name, controller.capoFret.formatted(), lowerFret.formatted(), upperFret.formatted()))
                 .foregroundStyle(.secondary)
             if let round, let target {
                 if let deadline, !expired, !round.complete, positionGuess != target {
                     TimelineView(.periodic(from: .now, by: 1)) { _ in
                         let remaining = ContinuousClock().now.duration(to: deadline).components.seconds
-                        Text("\(max(0, remaining + 1)) seconds left").monospacedDigit()
+                        Text(ToolkitStrings.format("Seconds left: %@", max(0, remaining + 1).formatted())).monospacedDigit()
                     }
                 }
-                if expired { Text("Time’s up").font(.headline) }
+                if expired { Text(ToolkitStrings.text("Time’s up")).font(.headline) }
                 let note = Note(midiNumber: 60 + target).name.sharpName
                 switch mode {
-                case .findAll: Text("Find every \(note)").font(.title)
-                case .findOne: Text("Find a \(note)").font(.title)
-                case .namePosition: Text("Name the marked position").font(.title)
+                case .findAll: Text(ToolkitStrings.format("Find every %@", note)).font(.title)
+                case .findOne: Text(ToolkitStrings.format("Find a %@", note)).font(.title)
+                case .namePosition: Text(ToolkitStrings.text("Name the marked position")).font(.title)
                 }
                 if mode != .namePosition {
                     HStack {
@@ -69,7 +69,7 @@ struct FretboardHuntView: View {
                     Grid(alignment: .leading, horizontalSpacing: 4, verticalSpacing: 4) {
                         let frets = leftHanded ? Array((lowerFret...upperFret).reversed()) : Array(lowerFret...upperFret)
                         GridRow {
-                            Text("String")
+                            Text(ToolkitStrings.text("String"))
                             ForEach(frets, id: \.self) { Text(showMarkers ? String($0) : "").frame(minWidth: 44) }
                         }
                         ForEach(visibleStrings, id: \.self) { string in
@@ -91,8 +91,8 @@ struct FretboardHuntView: View {
                                             .contentShape(Rectangle())
                                     }
                                     .buttonStyle(.plain)
-                                    .accessibilityLabel("String \(string + 1), fret \(fret)")
-                                    .accessibilityValue(found ? "Found \(note)" : marked ? "Target position" : wrong ? "Incorrect" : "")
+                                    .accessibilityLabel(ToolkitStrings.format("String %@, fret %@", (string + 1).formatted(), fret.formatted()))
+                                    .accessibilityValue(found ? ToolkitStrings.format("Found %@", note) : marked ? ToolkitStrings.text("Target position") : wrong ? ToolkitStrings.text("Incorrect") : "")
                                     .disabled(mode == .namePosition || expired)
                                 }
                             }
@@ -114,36 +114,36 @@ struct FretboardHuntView: View {
                             .disabled(expired || positionGuess == target)
                         }
                     }
-                    if let positionGuess { Text(positionGuess == target ? "Correct · \(note)" : "Try again") }
-                    Button("Next position") { next() }.disabled(positionGuess != target && !expired)
+                    if let positionGuess { Text(positionGuess == target ? ToolkitStrings.format("Correct · %@", note) : ToolkitStrings.text("Try again")) }
+                    Button(ToolkitStrings.text("Next position")) { next() }.disabled(positionGuess != target && !expired)
                 } else {
-                    if round.assisted { Text("Hint used").foregroundStyle(.secondary) }
-                    Button(expired ? "Next note" : round.complete ? "Complete! Next note" : "Find the remaining notes") { next() }
+                    if round.assisted { Text(ToolkitStrings.text("Hint used")).foregroundStyle(.secondary) }
+                    Button(ToolkitStrings.text(expired ? "Next note" : round.complete ? "Complete! Next note" : "Find the remaining notes")) { next() }
                         .buttonStyle(ToolkitButtonStyle(prominent: true)).disabled(!round.complete && !expired)
                 }
                 HStack {
                     if mode != .namePosition {
-                        Button("Hint") {
+                        Button(ToolkitStrings.text("Hint")) {
                             guard canAct else { return }
                             self.round?.hint()
                             rememberResult()
                         }.disabled(round.complete || expired)
                     }
-                    Button("Skip") {
+                    Button(ToolkitStrings.text("Skip")) {
                         rememberResult(skipped: true)
                         next()
                     }.disabled(expired || round.complete || positionGuess == target)
-                    Button("Setup") { reset() }
+                    Button(ToolkitStrings.text("Setup")) { reset() }
                 }
             } else {
-                Picker("Mode", selection: $mode) {
-                    ForEach(Mode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                Picker(ToolkitStrings.text("Mode"), selection: $mode) {
+                    ForEach(Mode.allCases, id: \.self) { Text(ToolkitStrings.text($0.rawValue)).tag($0) }
                 }
-                Stepper("First fret · \(lowerFret)", value: $lowerFret, in: 0...upperFret)
-                Stepper("Last fret · \(upperFret)", value: $upperFret, in: lowerFret...24)
-                DisclosureGroup("Custom filters") {
+                Stepper(ToolkitStrings.format("First fret: %@", lowerFret.formatted()), value: $lowerFret, in: 0...upperFret)
+                Stepper(ToolkitStrings.format("Last fret: %@", upperFret.formatted()), value: $upperFret, in: lowerFret...24)
+                DisclosureGroup(ToolkitStrings.text("Custom filters")) {
                     ForEach(strings.indices, id: \.self) { string in
-                        Toggle("String \(string + 1) · \(strings[string].noteName)", isOn: Binding(
+                        Toggle(ToolkitStrings.format("String %@ · %@", (string + 1).formatted(), strings[string].noteName), isOn: Binding(
                             get: { !excludedStrings.contains(string) },
                             set: { if $0 { excludedStrings.remove(string) } else { excludedStrings.insert(string) } }
                         ))
@@ -154,17 +154,17 @@ struct FretboardHuntView: View {
                             set: { if $0 { pitchClasses.insert(pitch) } else { pitchClasses.remove(pitch) } }
                         ))
                     }
-                    Picker("Octave", selection: $octave) {
-                        Text("Any octave").tag(nil as Int?)
+                    Picker(ToolkitStrings.text("Octave"), selection: $octave) {
+                        Text(ToolkitStrings.text("Any octave")).tag(nil as Int?)
                         ForEach(0...8, id: \.self) { Text(String($0)).tag(Optional($0)) }
                     }
-                    Toggle("Show string names and fret numbers", isOn: $showMarkers)
-                    Toggle("30-second rounds", isOn: $timed)
+                    Toggle(ToolkitStrings.text("Show string names and fret numbers"), isOn: $showMarkers)
+                    Toggle(ToolkitStrings.text("30-second rounds"), isOn: $timed)
                 }
-                Text("\(positions.count) notes in range").foregroundStyle(.secondary)
-                Button("Start") { next() }.buttonStyle(ToolkitButtonStyle(prominent: true))
+                Text(ToolkitStrings.format("Notes in range: %@", positions.count.formatted())).foregroundStyle(.secondary)
+                Button(ToolkitStrings.text("Start")) { next() }.buttonStyle(ToolkitButtonStyle(prominent: true))
                     .disabled(positions.isEmpty)
-                if positions.isEmpty { Text("Choose filters with at least one playable position.").foregroundStyle(.secondary) }
+                if positions.isEmpty { Text(ToolkitStrings.text("Choose filters with at least one playable position.")).foregroundStyle(.secondary) }
             }
         }
         .buttonStyle(ToolkitButtonStyle())

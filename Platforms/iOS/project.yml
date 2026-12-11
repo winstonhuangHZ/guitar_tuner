@@ -24,6 +24,7 @@ targets:
     sources:
       - path: GuitarTuneriOSApp.swift
       - path: Assets.xcassets
+      - path: Resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.guitartuner

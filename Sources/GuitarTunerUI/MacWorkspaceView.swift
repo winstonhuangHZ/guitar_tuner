@@ -56,23 +56,23 @@ struct MacWorkspaceView: View {
     var body: some View {
         NavigationSplitView {
             VStack(spacing: 0) {
-                Label("Guitar Toolkit", systemImage: "tuningfork")
+                Label(ToolkitStrings.text("Guitar Toolkit"), systemImage: "tuningfork")
                     .font(.headline)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(14)
                     .accessibilityAddTraits(.isHeader)
                 List(selection: $selection) {
-                    Section("Workspace") {
+                    Section(ToolkitStrings.text("Workspace")) {
                         row(.tuner)
                         row(.metronome)
                     }
-                    Section("Theory") {
+                    Section(ToolkitStrings.text("Theory")) {
                         row(.fretboard)
                         row(.chords)
                         row(.findChord)
                         row(.tools)
                     }
-                    Section("Practice") {
+                    Section(ToolkitStrings.text("Practice")) {
                         row(.progressions)
                         row(.bend)
                         row(.games)
@@ -83,7 +83,7 @@ struct MacWorkspaceView: View {
                 .listStyle(.sidebar)
                 .scrollContentBackground(.hidden)
                 Button { showsSettings = true } label: {
-                    Label("Settings", systemImage: "gearshape")
+                    Label(ToolkitStrings.text("Settings"), systemImage: "gearshape")
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 10).padding(.vertical, 8)
                         .contentShape(Rectangle())
@@ -115,7 +115,7 @@ struct MacWorkspaceView: View {
         .sheet(isPresented: $showsSettings) { SettingsView(controller: controller) }
     }
     private func row(_ page: Page) -> some View {
-        Label(page.title, systemImage: page.symbol).padding(.vertical, 3).tag(page)
+        Label(ToolkitStrings.text(page.title), systemImage: page.symbol).padding(.vertical, 3).tag(page)
     }
 }
 #endif

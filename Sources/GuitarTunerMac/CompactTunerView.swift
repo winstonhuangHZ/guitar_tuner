@@ -24,28 +24,28 @@ struct CompactTunerView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Label(needsStartButton ? "Tuner" : "Mini Tuner", systemImage: "tuningfork")
+                Label(ToolkitStrings.text(needsStartButton ? "Tuner" : "Mini Tuner"), systemImage: "tuningfork")
                     .font(.headline)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 if controller.capoFret > 0 {
-                    Text("Capo \(controller.capoFret)").font(.caption).foregroundStyle(.secondary)
+                    Text(ToolkitStrings.format("Capo %@", controller.capoFret.formatted())).font(.caption).foregroundStyle(.secondary)
                 }
             }
             Menu {
-                Picker("Tuning", selection: $controller.preset) {
+                Picker(ToolkitStrings.text("Tuning"), selection: $controller.preset) {
                     ForEach(TuningPreset.all + controller.customPresets) { preset in
-                        Text("\(preset.instrument) · \(preset.name)").tag(preset)
+                        Text("\(ToolkitStrings.text(preset.instrument)) · \(preset.name)").tag(preset)
                     }
                 }
             } label: {
                 Label(controller.preset.name, systemImage: "slider.horizontal.3")
             }
-            .accessibilityLabel("Tuning, \(controller.preset.name)")
+            .accessibilityLabel(ToolkitStrings.format("Tuning, %@", controller.preset.name))
             let shortcuts = quick.tunings(in: Array(quick.favoriteTunings + quick.recentTunings.filter { !quick.favoriteTunings.contains($0) }),
                                           custom: controller.customPresets)
             if !shortcuts.isEmpty {
-                Menu("Favorites & Recent") {
+                Menu(ToolkitStrings.text("Favorites & Recent")) {
                     ForEach(shortcuts) { preset in
                         Button(preset.name) { controller.preset = preset }
                     }
@@ -54,9 +54,9 @@ struct CompactTunerView: View {
             VStack(spacing: 4) {
                 Text(controller.reading.isHeld ? "—" : controller.reading.note?.description() ?? "—")
                     .font(.system(size: 38, weight: .semibold, design: .monospaced))
-                Text(direction).font(.headline)
+                Text(ToolkitStrings.text(direction)).font(.headline)
                 if let cents {
-                    Text(String(format: "%+.1f¢", cents)).monospacedDigit()
+                    Text(ToolkitStrings.format("%+.1f¢", cents)).monospacedDigit()
                 }
                 GeometryReader { proxy in
                     Capsule().fill(.secondary.opacity(0.25))
@@ -72,16 +72,16 @@ struct CompactTunerView: View {
             .frame(maxWidth: .infinity)
             .tunerCard(padding: 12)
 
-            Picker("Target", selection: $controller.stringSelection) {
-                Text("Auto").tag(StringSelection.automatic)
+            Picker(ToolkitStrings.text("Target"), selection: $controller.stringSelection) {
+                Text(ToolkitStrings.text("Auto")).tag(StringSelection.automatic)
                 ForEach(strings) { string in
                     Text(string.noteName).tag(StringSelection.locked(string.id))
                 }
             }
             if let message = controller.status.message, listening {
-                Text(message).font(.caption)
+                Text(ToolkitStrings.text(message)).font(.caption)
                 if controller.status == .permissionDenied {
-                    Button("Open Microphone Settings") {
+                    Button(ToolkitStrings.text("Open Microphone Settings")) {
                         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone") {
                             NSWorkspace.shared.open(url)
                         }
@@ -89,7 +89,7 @@ struct CompactTunerView: View {
                 }
             }
             HStack {
-                Button(listening && controller.isRunning ? "Stop Listening" : "Start Listening") {
+                Button(ToolkitStrings.text(listening && controller.isRunning ? "Stop Listening" : "Start Listening")) {
                     if listening && controller.isRunning {
                         listening = false
                         controller.releaseCapture(for: owner)
@@ -99,37 +99,37 @@ struct CompactTunerView: View {
                     }
                 }
                 .buttonStyle(ToolkitButtonStyle(prominent: true))
-                Button("Reference") {
+                Button(ToolkitStrings.text("Reference")) {
                     let id: Int
                     if case .locked(let stringID) = controller.stringSelection { id = stringID }
                     else { id = controller.preset.strings.first?.id ?? 0 }
                     controller.playReferenceTone(stringIndex: id)
                 }.disabled(controller.preset.strings.isEmpty)
             }
-            DisclosureGroup("Preferences") {
+            DisclosureGroup(ToolkitStrings.text("Preferences")) {
                 if needsStartButton {
-                    Toggle("Show pitch in menu bar", isOn: $showsMenuBarPitch)
+                    Toggle(ToolkitStrings.text("Show pitch in menu bar"), isOn: $showsMenuBarPitch)
                 } else {
-                    Toggle("Keep window on top", isOn: $pinsMiniTuner)
+                    Toggle(ToolkitStrings.text("Keep window on top"), isOn: $pinsMiniTuner)
                 }
             }
             .toggleStyle(ToolkitToggleStyle())
             Divider()
-            Button("Open Guitar Toolkit") {
+            Button(ToolkitStrings.text("Open Guitar Toolkit")) {
                 openWindow(id: "workspace")
                 NSApp.activate(ignoringOtherApps: true)
             }
-            Button("Settings…") {
+            Button(ToolkitStrings.text("Settings…")) {
                 openSettings()
                 NSApp.activate(ignoringOtherApps: true)
             }
             if needsStartButton {
-                Button("Open Mini Tuner") {
+                Button(ToolkitStrings.text("Open Mini Tuner")) {
                     openWindow(id: "mini-tuner")
                     NSApp.activate(ignoringOtherApps: true)
                 }
             }
-            Button("Quit Guitar Toolkit") {
+            Button(ToolkitStrings.text("Quit Guitar Toolkit")) {
                 controller.stopPlayback()
                 controller.stop()
                 NSApp.terminate(nil)
@@ -170,7 +170,7 @@ struct MenuTunerLabel: View {
             if let title, showsPitch {
                 Label(title, systemImage: "tuningfork")
             } else {
-                Image(systemName: "tuningfork").accessibilityLabel("Guitar Toolkit")
+                Image(systemName: "tuningfork").accessibilityLabel(ToolkitStrings.text("Guitar Toolkit"))
             }
         }
         .task(id: showsPitch) {
@@ -178,7 +178,7 @@ struct MenuTunerLabel: View {
             while !Task.isCancelled {
                 let reading = controller.reading
                 if controller.isRunning, !reading.isHeld, let note = reading.note, let cents = reading.cents {
-                    title = "\(note.description()) \(String(format: "%+.0f¢", cents))"
+                    title = "\(note.description()) \(ToolkitStrings.format("%+.0f¢", cents))"
                 } else {
                     title = nil
                 }

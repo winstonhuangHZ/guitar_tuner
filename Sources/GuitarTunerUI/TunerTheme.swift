@@ -87,22 +87,22 @@ public enum TunerTheme {
 public enum TunerFormat {
     public static func frequency(_ hertz: Double?) -> String {
         guard let hertz, hertz.isFinite, hertz > 0 else { return "—" }
-        return String(format: "%.2f Hz", hertz)
+        return ToolkitStrings.format("%.2f Hz", hertz)
     }
 
     public static func cents(_ cents: Double?) -> String {
         guard let cents, cents.isFinite else { return "—" }
-        return String(format: "%+.1f ¢", cents)
+        return ToolkitStrings.format("%+.1f ¢", cents)
     }
 
     public static func decibels(rms: Double) -> String {
         let value = SignalMetrics.decibels(fromRMS: rms)
         guard value.isFinite else { return "−∞ dBFS" }
-        return String(format: "%.0f dBFS", value)
+        return ToolkitStrings.format("%.0f dBFS", value)
     }
 
     public static func referencePitch(_ hertz: Double) -> String {
-        String(format: "A4 = %.0f Hz", hertz)
+        ToolkitStrings.format("A4 = %.0f Hz", hertz)
     }
 }
 

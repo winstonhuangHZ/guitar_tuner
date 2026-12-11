@@ -24,7 +24,7 @@ public struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     header
                     ToolkitChoiceGroup(title: "Settings section", selection: $settingsSection, values: [0, 1, 2, 3]) {
-                        Text(["Input", "Tuning", "History", "About"][$0])
+                        Text(ToolkitStrings.text(["Input", "Tuning", "History", "About"][$0]))
                     }
                     switch settingsSection {
                     case 0: inputCard
@@ -54,10 +54,10 @@ public struct SettingsView: View {
 
     private var header: some View {
         HStack {
-            Text("Settings")
+            Text(ToolkitStrings.text("Settings"))
                 .toolkitPageTitle()
             Spacer()
-            Button("Done") { dismiss() }
+            Button(ToolkitStrings.text("Done")) { dismiss() }
                 .buttonStyle(ToolkitButtonStyle(prominent: true))
                 .controlSize(.small)
         }
@@ -66,15 +66,15 @@ public struct SettingsView: View {
     private var inputCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Input").tunerSectionTitle()
+                Text(ToolkitStrings.text("Input")).tunerSectionTitle()
                 Spacer()
-                Button("Rescan") { controller.refreshInputDevices() }
+                Button(ToolkitStrings.text("Rescan")) { controller.refreshInputDevices() }
                     .buttonStyle(ToolkitButtonStyle())
                     .controlSize(.small)
             }
 
             if controller.availableInputDevices.isEmpty {
-                Text("No capture devices found. Using the system default.")
+                Text(ToolkitStrings.text("No capture devices found. Using the system default."))
                     .font(.callout)
                     .foregroundStyle(.secondary)
             } else {
@@ -85,9 +85,9 @@ public struct SettingsView: View {
                         set: { controller.selectInputDevice(id: $0.isEmpty ? nil : $0) }
                     )
                 ) {
-                    Text("System default").tag("")
+                    Text(ToolkitStrings.text("System default")).tag("")
                     ForEach(controller.availableInputDevices) { device in
-                        Text(device.isDefault ? "\(device.name) (default)" : device.name)
+                        Text(device.isDefault ? ToolkitStrings.format("%@ (default)", device.name) : device.name)
                             .tag(device.id)
                     }
                 }
@@ -96,15 +96,15 @@ public struct SettingsView: View {
             }
 
             HStack {
-                Text("Noise rejection")
+                Text(ToolkitStrings.text("Noise rejection"))
                 Slider(value: $controller.noiseRejection, in: 2...8, step: 0.5)
-                    .accessibilityLabel("Noise rejection")
+                    .accessibilityLabel(ToolkitStrings.text("Noise rejection"))
                 Text(controller.noiseRejection, format: .number.precision(.fractionLength(1)))
                     .monospacedDigit()
             }
-            Text("Increase to ignore more room noise; decrease if quiet notes are missed.")
+            Text(ToolkitStrings.text("Increase to ignore more room noise; decrease if quiet notes are missed."))
                 .font(.caption).foregroundStyle(.secondary)
-            Text("Switching device restarts the audio engine, because the hardware format changes with it.")
+            Text(ToolkitStrings.text("Switching device restarts the audio engine, because the hardware format changes with it."))
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
         }
@@ -114,9 +114,9 @@ public struct SettingsView: View {
     private var capoCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Capo").tunerSectionTitle()
+                Text(ToolkitStrings.text("Capo")).tunerSectionTitle()
                 Spacer()
-                Text(controller.capoFret == 0 ? "none" : "fret \(controller.capoFret)")
+                Text(controller.capoFret == 0 ? ToolkitStrings.text("none") : ToolkitStrings.format("Fret %@", controller.capoFret.formatted()))
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
             }
@@ -124,15 +124,15 @@ public struct SettingsView: View {
                 Button {
                     controller.capoFret -= 1
                 } label: { Image(systemName: "minus") }
-                    .accessibilityLabel("Lower capo fret")
+                    .accessibilityLabel(ToolkitStrings.text("Lower capo fret"))
                     .disabled(controller.capoFret == 0)
                 Button {
                     controller.capoFret += 1
                 } label: { Image(systemName: "plus") }
-                    .accessibilityLabel("Raise capo fret")
+                    .accessibilityLabel(ToolkitStrings.text("Raise capo fret"))
                     .disabled(controller.capoFret >= TuningPreset.maximumCapoFret)
                 Spacer()
-                Button("Clear") { controller.capoFret = 0 }
+                Button(ToolkitStrings.text("Clear")) { controller.capoFret = 0 }
                     .buttonStyle(ToolkitButtonStyle())
                     .controlSize(.small)
             }
@@ -150,15 +150,15 @@ public struct SettingsView: View {
     private var capoExplanation: String {
         let strings = controller.preset.strings(capoFret: controller.capoFret)
         let names = strings.map(\.noteName).joined(separator: " ")
-        return "Targets move up with the capo: \(names). Use the shapes you already know and the tuner follows the sound."
+        return ToolkitStrings.format("Targets move up with the capo: %@. Use the shapes you already know and the tuner follows the sound.", names)
     }
 
     private var tuningCard: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Tuning").tunerSectionTitle()
+            Text(ToolkitStrings.text("Tuning")).tunerSectionTitle()
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text("Reference pitch").font(.callout)
+                    Text(ToolkitStrings.text("Reference pitch")).font(.callout)
                     Spacer()
                     Text(TunerFormat.referencePitch(controller.referencePitch))
                         .font(.caption.monospacedDigit())
@@ -173,13 +173,13 @@ public struct SettingsView: View {
                     step: 1
                 )
                 .tint(TunerTheme.accent)
-                .accessibilityLabel("Reference pitch")
+                .accessibilityLabel(ToolkitStrings.text("Reference pitch"))
             }
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text("In-tune window").font(.callout)
+                    Text(ToolkitStrings.text("In-tune window")).font(.callout)
                     Spacer()
-                    Text(String(format: "±%.0f ¢", controller.inTuneToleranceCents))
+                    Text(ToolkitStrings.format("±%.0f ¢", controller.inTuneToleranceCents))
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
                 }
@@ -192,7 +192,7 @@ public struct SettingsView: View {
                     step: 1
                 )
                 .tint(TunerTheme.inTune)
-                .accessibilityLabel("In-tune window")
+                .accessibilityLabel(ToolkitStrings.text("In-tune window"))
             }
         }
         .tunerCard()
@@ -200,7 +200,7 @@ public struct SettingsView: View {
 
     private var historyCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Tuning history").tunerSectionTitle()
+            Text(ToolkitStrings.text("Tuning history")).tunerSectionTitle()
             Toggle(
                 "Remember how each string drifts",
                 isOn: Binding(
@@ -209,12 +209,12 @@ public struct SettingsView: View {
                 )
             )
 
-            Text("\(controller.tuningHistorySummary.sampleCount) samples recorded on this device.")
+            Text(ToolkitStrings.format("Samples recorded on this device: %@", controller.tuningHistorySummary.sampleCount.formatted()))
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
             HStack {
-                Button("Clear history") { controller.clearTuningHistory() }
+                Button(ToolkitStrings.text("Clear history")) { controller.clearTuningHistory() }
                     .buttonStyle(ToolkitButtonStyle())
                     .controlSize(.small)
                 Spacer()
@@ -225,25 +225,25 @@ public struct SettingsView: View {
 
     private var aboutCard: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Button("Instrument profiles…") { showsProfiles = true }
-            Toggle("Tuning confirmation sound", isOn: $sounds)
+            Button(ToolkitStrings.text("Instrument profiles…")) { showsProfiles = true }
+            Toggle(ToolkitStrings.text("Tuning confirmation sound"), isOn: $sounds)
             #if os(iOS)
-            Toggle("Tuning haptics", isOn: $haptics)
-            Toggle("Keep screen awake while tuning", isOn: $keepsScreenAwake)
+            Toggle(ToolkitStrings.text("Tuning haptics"), isOn: $haptics)
+            Toggle(ToolkitStrings.text("Keep screen awake while tuning"), isOn: $keepsScreenAwake)
             #endif
-            Toggle("Left-handed diagrams", isOn: $leftHanded)
-            Text("Appearance").tunerSectionTitle()
+            Toggle(ToolkitStrings.text("Left-handed diagrams"), isOn: $leftHanded)
+            Text(ToolkitStrings.text("Appearance")).tunerSectionTitle()
             ToolkitChoiceGroup(title: "Appearance", selection: $appearance, values: ["system", "light", "dark"]) {
-                Text($0.capitalized)
+                Text(ToolkitStrings.text($0.capitalized))
             }
-            Text("About").tunerSectionTitle()
-            Text("Audio is analysed on device, never recorded and never uploaded. Settings and tuning history stay in this app's local storage.")
-            DisclosureGroup("Third-party credits and licenses") {
+            Text(ToolkitStrings.text("About")).tunerSectionTitle()
+            Text(ToolkitStrings.text("Audio is analysed on device, never recorded and never uploaded. Settings and tuning history stay in this app's local storage."))
+            DisclosureGroup(ToolkitStrings.text("Third-party credits and licenses")) {
                 Text(ThirdPartyNotices.text).textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             if controller.sampleRate > 0 {
-                Text(String(format: "Input format: %.1f kHz", controller.sampleRate / 1000))
+                Text(ToolkitStrings.format("Input format: %.1f kHz", controller.sampleRate / 1000))
             }
         }
         .font(.caption)

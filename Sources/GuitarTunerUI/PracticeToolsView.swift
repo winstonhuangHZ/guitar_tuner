@@ -33,7 +33,7 @@ struct PracticeToolsView: View {
                 Image(systemName: symbol)
                     .frame(width: 30, height: 30)
                     .background(TunerTheme.track, in: RoundedRectangle(cornerRadius: 7))
-                Text(title)
+                Text(title, bundle: ToolkitStrings.bundle)
                 Spacer()
                 Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             }

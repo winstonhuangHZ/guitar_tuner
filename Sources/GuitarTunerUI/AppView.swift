@@ -77,7 +77,7 @@ public struct AppView: View {
                         Button { mode = item } label: {
                             VStack(spacing: 4) {
                                 Image(systemName: item.symbol)
-                                Text(item.title).font(.caption2)
+                                Text(ToolkitStrings.text(item.title)).font(.caption2)
                             }
                             .padding(.vertical, 5)
                             .fixedSize(horizontal: true, vertical: false)
@@ -89,7 +89,7 @@ public struct AppView: View {
                         Image(systemName: "gearshape")
                     }
                     .buttonStyle(ToolkitButtonStyle())
-                    .accessibilityLabel("Settings")
+                    .accessibilityLabel(ToolkitStrings.text("Settings"))
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
@@ -98,7 +98,7 @@ public struct AppView: View {
             .background(TunerTheme.surface)
             .overlay(alignment: .top) { Rectangle().fill(TunerTheme.hairline).frame(height: 1) }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Workspace")
+            .accessibilityLabel(ToolkitStrings.text("Workspace"))
         }
         .tint(TunerTheme.accent)
         .sheet(isPresented: $showsSettings) {
@@ -109,15 +109,15 @@ public struct AppView: View {
 
     private var guide: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Set up your tuner").toolkitPageTitle()
-            Picker("Tuning", selection: $controller.preset) {
+            Text(ToolkitStrings.text("Set up your tuner")).toolkitPageTitle()
+            Picker(ToolkitStrings.text("Tuning"), selection: $controller.preset) {
                 ForEach(TuningPreset.all + controller.customPresets) { preset in
                     Text("\(preset.instrument) · \(preset.name)").tag(preset)
                 }
             }
-            Text("Start tuning when you’re ready to use the microphone. Shape quizzes and listening exercises are available from Practice without microphone access.")
+            Text(ToolkitStrings.text("Start tuning when you’re ready to use the microphone. Shape quizzes and listening exercises are available from Practice without microphone access."))
                 .fixedSize(horizontal: false, vertical: true)
-            Button("Continue") {
+            Button(ToolkitStrings.text("Continue")) {
                 guideSeen = true
                 showsGuide = false
             }.buttonStyle(ToolkitButtonStyle(prominent: true)).keyboardShortcut(.defaultAction)

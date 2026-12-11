@@ -3,6 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "GuitarTuner",
+    defaultLocalization: "en",
     platforms: [
         .iOS(.v17),
         .macOS(.v14),
@@ -19,7 +20,7 @@ let package = Package(
         .target(name: "GuitarTunerKit"),
 
         // Shared SwiftUI layer (iOS + macOS).
-        .target(name: "GuitarTunerUI", dependencies: ["GuitarTunerKit"]),
+        .target(name: "GuitarTunerUI", dependencies: ["GuitarTunerKit"], resources: [.process("Resources")]),
 
         // Runnable macOS app for local development (`swift run GuitarTunerMac`).
         .executableTarget(name: "GuitarTunerMac", dependencies: ["GuitarTunerUI", "GuitarTunerKit"]),

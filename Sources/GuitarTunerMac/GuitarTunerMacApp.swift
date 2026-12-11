@@ -32,7 +32,7 @@ struct GuitarTunerMacApp: App {
 
     var body: some Scene {
         #if os(macOS)
-        Window("Guitar Toolkit", id: "workspace") {
+        Window(ToolkitStrings.text("Guitar Toolkit"), id: "workspace") {
             AppView(controller: controller)
                 .preferredColorScheme(TunerTheme.preferredScheme(appearance))
         }
@@ -40,10 +40,10 @@ struct GuitarTunerMacApp: App {
         .windowResizability(.contentMinSize)
         .commands {
             CommandGroup(replacing: .newItem) {}
-            CommandMenu("Tuner") {
-                Button("Open Guitar Toolkit") { openWindow(id: "workspace") }
+            CommandMenu(LocalizedStringKey(ToolkitStrings.text("Tuner"))) {
+                Button(ToolkitStrings.text("Open Guitar Toolkit")) { openWindow(id: "workspace") }
                     .keyboardShortcut("1", modifiers: [.command, .option])
-                Button("Open Mini Tuner") { openWindow(id: "mini-tuner") }
+                Button(ToolkitStrings.text("Open Mini Tuner")) { openWindow(id: "mini-tuner") }
                     .keyboardShortcut("2", modifiers: [.command, .option])
             }
         }
@@ -55,7 +55,7 @@ struct GuitarTunerMacApp: App {
         }
         .menuBarExtraStyle(.window)
 
-        Window("Mini Tuner", id: "mini-tuner") {
+        Window(ToolkitStrings.text("Mini Tuner"), id: "mini-tuner") {
             CompactTunerView(controller: controller, needsStartButton: false)
                 .preferredColorScheme(TunerTheme.preferredScheme(appearance))
         }

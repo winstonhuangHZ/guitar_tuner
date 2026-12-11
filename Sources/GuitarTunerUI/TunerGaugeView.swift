@@ -171,7 +171,7 @@ public struct TunerGaugeView: View {
                 .monospacedDigit()
                 .contentTransition(.numericText())
 
-            Text(hasSignal ? frequencyLine : "play a string")
+            Text(hasSignal ? frequencyLine : ToolkitStrings.text("Play a string"))
                 .font(.system(size: radius * 0.08, weight: .regular, design: .rounded))
                 .foregroundStyle(.tertiary)
                 .monospacedDigit()
@@ -186,9 +186,9 @@ public struct TunerGaugeView: View {
     private var targetLabel: String {
         if reading.isSignalPresent {
             switch reading.direction {
-            case .flat: return "Tune up"
-            case .sharp: return "Tune down"
-            case .inTune: return "In tune"
+            case .flat: return ToolkitStrings.text("Tune up")
+            case .sharp: return ToolkitStrings.text("Tune down")
+            case .inTune: return ToolkitStrings.text("In tune")
             case .idle: break
             }
         }

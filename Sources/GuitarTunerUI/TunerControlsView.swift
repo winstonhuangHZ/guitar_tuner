@@ -24,10 +24,10 @@ public struct TunerControlsView: View {
 
     private var inputSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Input").tunerSectionTitle()
-            ToolkitChoiceGroup(title: "Input mode", selection: $controller.inputMode, values: AudioInputMode.allCases) { Label($0.displayName, systemImage: $0.symbolName) }
+            Text(ToolkitStrings.text("Input")).tunerSectionTitle()
+            ToolkitChoiceGroup(title: "Input mode", selection: $controller.inputMode, values: AudioInputMode.allCases) { Label(ToolkitStrings.text($0.displayName), systemImage: $0.symbolName) }
 
-            Text(controller.inputMode.summary)
+            Text(ToolkitStrings.text(controller.inputMode.summary))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -38,12 +38,12 @@ public struct TunerControlsView: View {
 
     private var presetSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Tuning").tunerSectionTitle()
+            Text(ToolkitStrings.text("Tuning")).tunerSectionTitle()
             Button { showsTuningLibrary = true } label: {
                 HStack(spacing: 10) {
                     Image(systemName: "tuningfork").foregroundStyle(TunerTheme.accent)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("Browse tunings").font(.subheadline.weight(.semibold))
+                        Text(ToolkitStrings.text("Browse tunings")).font(.subheadline.weight(.semibold))
                         Text(controller.preset.name).font(.callout)
                         Text(presetDetail).font(.caption).foregroundStyle(.secondary)
                     }
@@ -60,9 +60,9 @@ public struct TunerControlsView: View {
 
     private var presetDetail: String {
         let preset = controller.preset
-        if preset.isChromatic { return "Tracks the nearest semitone" }
+        if preset.isChromatic { return ToolkitStrings.text("Tracks the nearest semitone") }
         let names = preset.strings.map(\.noteName).joined(separator: " · ")
-        return "\(preset.instrument) — \(names)"
+        return "\(ToolkitStrings.text(preset.instrument)) — \(names)"
     }
 
     // MARK: - Reference pitch
@@ -70,7 +70,7 @@ public struct TunerControlsView: View {
     private var referencePitchSection: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("Reference pitch").tunerSectionTitle()
+                Text(ToolkitStrings.text("Reference pitch")).tunerSectionTitle()
                 Spacer()
                 Text(TunerFormat.referencePitch(controller.referencePitch))
                     .font(.caption.monospacedDigit())
@@ -92,9 +92,9 @@ public struct TunerControlsView: View {
     private var toleranceSection: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("In-tune window").tunerSectionTitle()
+                Text(ToolkitStrings.text("In-tune window")).tunerSectionTitle()
                 Spacer()
-                Text(String(format: "±%.0f ¢", controller.inTuneToleranceCents))
+                Text(ToolkitStrings.format("±%.0f ¢", controller.inTuneToleranceCents))
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
             }
@@ -107,14 +107,13 @@ public struct TunerControlsView: View {
 
     private var filterReadout: some View {
         let profile = controller.activeProfile
-        let highPass = profile.highPassFrequency.map { String(format: "%.0f Hz", $0) } ?? "off"
-        let lowPass = profile.lowPassFrequency.map { String(format: "%.0f Hz", $0) } ?? "off"
+        let highPass = profile.highPassFrequency.map { ToolkitStrings.format("%.0f Hz", $0) } ?? ToolkitStrings.text("off")
+        let lowPass = profile.lowPassFrequency.map { ToolkitStrings.format("%.0f Hz", $0) } ?? ToolkitStrings.text("off")
         return VStack(alignment: .leading, spacing: 4) {
             Divider().opacity(0.3)
-            Text(
-                "Filters — high-pass \(highPass), low-pass \(lowPass) · detector "
-                    + "\(Int(profile.minFrequency))–\(Int(profile.maxFrequency)) Hz"
-            )
+            Text(ToolkitStrings.format("Filters: high-pass %@, low-pass %@ · detection range %@–%@ Hz",
+                                       highPass, lowPass, Int(profile.minFrequency).formatted(),
+                                       Int(profile.maxFrequency).formatted()))
             .font(.caption2)
             .foregroundStyle(.tertiary)
             .fixedSize(horizontal: false, vertical: true)

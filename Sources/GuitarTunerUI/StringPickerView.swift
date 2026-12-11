@@ -32,9 +32,9 @@ public struct StringPickerView: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Target").tunerSectionTitle()
+                Text(ToolkitStrings.text("Target")).tunerSectionTitle()
                 Spacer()
-                Text(preset.isChromatic ? "chromatic — nearest semitone" : preset.name)
+                Text(preset.isChromatic ? ToolkitStrings.text("chromatic — nearest semitone") : preset.name)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -56,9 +56,9 @@ public struct StringPickerView: View {
 
     @ViewBuilder
     private var chips: some View {
-        chip(title: "Auto", subtitle: preset.isChromatic ? "note" : "any string", isSelected: selection == .automatic, isDetected: false, action: { onSelect(.automatic) })
+        chip(title: ToolkitStrings.text("Auto"), subtitle: ToolkitStrings.text(preset.isChromatic ? "note" : "any string"), isSelected: selection == .automatic, isDetected: false, action: { onSelect(.automatic) })
         ForEach(leftHanded ? Array(preset.strings.reversed()) : preset.strings) { string in
-            chip(title: string.noteName, subtitle: String(format: "%.1f", string.frequency(referencePitch: referencePitch)), isSelected: selection == .locked(string.id), isDetected: detectedStringID == string.id, action: { onSelect(.locked(string.id)) })
+            chip(title: string.noteName, subtitle: string.frequency(referencePitch: referencePitch).formatted(.number.precision(.fractionLength(1))), isSelected: selection == .locked(string.id), isDetected: detectedStringID == string.id, action: { onSelect(.locked(string.id)) })
         }
     }
 

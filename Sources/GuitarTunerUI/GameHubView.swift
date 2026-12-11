@@ -19,13 +19,13 @@ struct GameHubView: View {
     var body: some View {
         ToolkitPage(title: "Games") {
             card(.quickTimeAttack, symbol: "play.fill", description: "Start Time Attack with your saved setup.")
-            Text("Games").tunerSectionTitle()
+            Text(ToolkitStrings.text("Games")).tunerSectionTitle()
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: 10)], alignment: .leading, spacing: 10) {
                 card(.timeAttack, symbol: "timer", description: "Name chord shapes against the clock.")
                 card(.hunt, symbol: "scope", description: "Find notes on the fretboard.")
                 card(.pitch, symbol: "waveform", description: "Listen and choose higher or lower.")
             }
-            Text("Practice").tunerSectionTitle()
+            Text(ToolkitStrings.text("Practice")).tunerSectionTitle()
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: 10)], alignment: .leading, spacing: 10) {
                 card(.learning, symbol: "guitars", description: "Practise chord shapes, memory, playing and switching.")
                 card(.ear, symbol: "ear", description: "Train intervals, harmony, scales, rhythm and pitch.")
@@ -35,7 +35,7 @@ struct GameHubView: View {
             VStack(spacing: 0) {
                 HStack {
                     Spacer()
-                    Button("Done") { self.activity = nil }.buttonStyle(ToolkitButtonStyle())
+                    Button(ToolkitStrings.text("Done")) { self.activity = nil }.buttonStyle(ToolkitButtonStyle())
                 }
                 .padding()
                 switch activity {
@@ -59,8 +59,8 @@ struct GameHubView: View {
         } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
-                    Label(activity.rawValue, systemImage: symbol).font(.headline)
-                    Text(description).font(.caption)
+                    Label(ToolkitStrings.text(activity.rawValue), systemImage: symbol).font(.headline)
+                    Text(ToolkitStrings.text(description)).font(.caption)
                 }
                 Spacer()
                 Image(systemName: "chevron.right")

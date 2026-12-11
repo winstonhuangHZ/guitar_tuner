@@ -35,6 +35,8 @@ public struct LearningQuestion: Codable, Equatable, Sendable {
     public var requiredPitchClasses: Set<Int>?
     public var eventBeats: [Int]?
     public var tapOffsets: [Int]?
+    public var promptKey: String?
+    public var promptArguments: [String]?
 
     public static func chordReference(_ notes: [Int]) -> Self {
         var item = Self(prompt: "", choices: [], correct: 0, explanation: "",
@@ -136,13 +138,18 @@ public enum LearningQuestions {
                 }
                 let name = soundingName(target)
                 let prompt = capo == 0 ? "Play \(name)" : "Play \(name) · \(target.name) shape"
-                return LearningQuestion(prompt: prompt, diagram: target, choices: [], correct: 0, explanation: name)
+                var item = LearningQuestion(prompt: prompt, diagram: target, choices: [], correct: 0, explanation: name)
+                item.promptKey = capo == 0 ? "Play %@" : "Play %@ · %@ shape"
+                item.promptArguments = capo == 0 ? [name] : [name, target.name]
+                return item
             }
             if needsShapes {
                 guard let target = drawShape() else { return nil }
                 let name = soundingName(target)
                 if mode == .build {
                     var item = LearningQuestion(prompt: "Build \(name)", choices: [], correct: 0, explanation: name)
+                    item.promptKey = "Build %@"
+                    item.promptArguments = [name]
                     item.requiredPitchClasses = Set(target.chordPitchClasses.map { ($0 + capo) % 12 })
                     return item
                 }
@@ -150,10 +157,15 @@ public enum LearningQuestions {
                 let distractors = pool.filter { $0 != target }.shuffled(using: &rng).prefix(3)
                 let options = ([target] + Array(distractors)).shuffled(using: &rng)
                 if mode == .shape || mode == .memory || (mode == .name && mixedChordQuiz && index % 2 == 1) {
-                    return LearningQuestion(prompt: mode == .memory ? "Find the shape you memorized" : "Find the shape for \(name)",
+                    var item = LearningQuestion(prompt: mode == .memory ? "Find the shape you memorized" : "Find the shape for \(name)",
                                             diagram: mode == .memory ? target : nil,
                                             choices: options.indices.map { "Shape \($0 + 1)" }, shapes: options,
                                             correct: options.firstIndex(of: target)!, explanation: name)
+                    if mode != .memory {
+                        item.promptKey = "Find the shape for %@"
+                        item.promptArguments = [name]
+                    }
+                    return item
                 }
                 var item = question("Name this chord shape", answer: name, options: options.map(soundingName))
                 item.diagram = target

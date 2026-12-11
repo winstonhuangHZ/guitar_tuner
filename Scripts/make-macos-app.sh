@@ -26,7 +26,12 @@ fi
 echo "▸ Building GuitarTunerMac ($CONFIGURATION)…"
 swift build "${build_flags[@]}"
 
-BIN_DIR="$(swift build -c "$CONFIGURATION" --show-bin-path)"
+BIN_DIR="$(swift build "${build_flags[@]}" --show-bin-path)"
+UI_RESOURCES="$BIN_DIR/GuitarTuner_GuitarTunerUI.bundle"
+if [[ ! -d "$UI_RESOURCES" ]]; then
+  echo "missing SwiftPM UI resource bundle: $UI_RESOURCES" >&2
+  exit 1
+fi
 APP="$ROOT/build/Guitar Toolkit.app"
 
 # Guard against ever removing anything outside the repo's build directory.
@@ -39,6 +44,10 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/GuitarTunerMac" "$APP/Contents/MacOS/GuitarTuner"
 cp "$ROOT/Platforms/macOS/Info.plist" "$APP/Contents/Info.plist"
+cp -R "$UI_RESOURCES" "$APP/Contents/Resources/"
+for locale in en zh-Hans; do
+  cp -R "$ROOT/Platforms/macOS/Resources/$locale.lproj" "$APP/Contents/Resources/"
+done
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 
 # App icon (regenerate with: swift Scripts/make-app-icons.swift).

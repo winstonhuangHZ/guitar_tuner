@@ -18,7 +18,7 @@ struct BendTrainerView: View {
     }
     var body: some View {
         ToolkitPage(title: "Bend Trainer") {
-            Text("Pluck and hold an unbent note. When it locks, bend to the target, hold, return to pitch, then mute.")
+            Text(ToolkitStrings.text("Pluck and hold an unbent note. When it locks, bend to the target, hold, return to pitch, then mute."))
                 .foregroundStyle(.secondary)
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .top, spacing: 16) {
@@ -45,26 +45,26 @@ struct BendTrainerView: View {
         ToolkitSection(title: "Target interval") {
             ToolkitChoiceGroup(title: "Target interval", selection: target, values: [100.0, 200, 300]) { cents in
                 switch cents {
-                case 100: Text("½ step")
-                case 200: Text("Whole step")
-                default: Text("1½ steps")
+                case 100: Text(ToolkitStrings.text("½ step"))
+                case 200: Text(ToolkitStrings.text("Whole step"))
+                default: Text(ToolkitStrings.text("1½ steps"))
                 }
             }
             HStack {
                 Slider(value: target, in: 25...400, step: 25)
-                    .accessibilityLabel("Target cents")
+                    .accessibilityLabel(ToolkitStrings.text("Target cents"))
                 Text("+\(Int(trainer.targetCents))¢").monospacedDigit()
             }
-            Label(statusText, systemImage: statusIcon)
+            Label(ToolkitStrings.text(statusText), systemImage: statusIcon)
                 .font(.headline)
                 .accessibilityAddTraits(.updatesFrequently)
-            if let message = controller.status.message { Text(message).foregroundStyle(.secondary) }
+            if let message = controller.status.message { Text(ToolkitStrings.text(message)).foregroundStyle(.secondary) }
             if !controller.isRunning {
-                Button("Start listening") {
+                Button(ToolkitStrings.text("Start listening")) {
                     Task { await controller.requestCapture(for: captureOwner) }
                 }.buttonStyle(ToolkitButtonStyle(prominent: true))
             }
-            Button("Reset attempt") { controller.resetBendTrainer() }
+            Button(ToolkitStrings.text("Reset attempt")) { controller.resetBendTrainer() }
                 .buttonStyle(ToolkitButtonStyle())
                 .disabled(trainer.state == .waitingForMute || trainer.state == .armed)
         }
@@ -80,11 +80,11 @@ struct BendTrainerView: View {
             }
             chart.frame(height: 220)
             HStack(alignment: .top) {
-                metric("Target hold", String(format: "%.1f s", session.longestHold))
+                metric("Target hold", ToolkitStrings.format("%.1f s", session.longestHold))
                 metric("Overshoot", session.peakCents.map { TunerFormat.cents(max(0, $0 - session.targetCents)) } ?? "—")
-                metric("Result", session.phase == .completed ? (session.reachedTarget ? "Held" : "Not held") : "—")
+                metric("Result", session.phase == .completed ? (session.reachedTarget ? ToolkitStrings.text("Held") : ToolkitStrings.text("Not held")) : "—")
             }
-            Text("Hold within ±10¢ for 0.5 seconds. Gaps in the chart mark unreliable input.")
+            Text(ToolkitStrings.text("Hold within ±10¢ for 0.5 seconds. Gaps in the chart mark unreliable input."))
                 .font(.caption).foregroundStyle(.secondary)
         }
     }
@@ -117,7 +117,7 @@ struct BendTrainerView: View {
         }
     }
     private func metric(_ title: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 5) { Text(title).font(.caption).foregroundStyle(.secondary); Text(value).font(.headline.monospacedDigit()) }.frame(maxWidth: .infinity, alignment: .leading)
+        VStack(alignment: .leading, spacing: 5) { Text(ToolkitStrings.text(title)).font(.caption).foregroundStyle(.secondary); Text(value).font(.headline.monospacedDigit()) }.frame(maxWidth: .infinity, alignment: .leading)
     }
     private var chart: some View {
         Canvas { context, size in
@@ -136,7 +136,7 @@ struct BendTrainerView: View {
             let start = end - 6
             for second in 0...3 {
                 let x = left + width * CGFloat(second) / 3
-                context.draw(Text("\(6 - second * 2)s ago").font(.caption2).foregroundStyle(.secondary), at: CGPoint(x: x, y: size.height - 7), anchor: .center)
+                context.draw(Text(ToolkitStrings.format("%@ s ago", (6 - second * 2).formatted())).font(.caption2).foregroundStyle(.secondary), at: CGPoint(x: x, y: size.height - 7), anchor: .center)
             }
             var path = Path(); var last: Double?
             for point in session.points where point.time >= start {
@@ -145,6 +145,6 @@ struct BendTrainerView: View {
                 last = point.time
             }
             context.stroke(path, with: .color(TunerTheme.accent), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
-        }.tunerInset().accessibilityLabel("Bend pitch history, last six seconds")
+        }.tunerInset().accessibilityLabel(ToolkitStrings.text("Bend pitch history, last six seconds"))
     }
 }

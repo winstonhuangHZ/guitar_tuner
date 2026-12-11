@@ -89,6 +89,8 @@ brew install xcodegen
 cd Platforms/iOS && xcodegen generate && open GuitarTuner.xcodeproj
 ```
 
+支持英语及简体中文，界面跟随系统或应用语言设置。手动配置 iOS 本地化资源及验证步骤见[本地化说明](docs/LOCALIZATION.md)。
+
 ## 目录结构
 
 ```
