@@ -409,7 +409,9 @@ public struct ProgressionTrainer: Sendable {
                     currentUsableFrames += 1
                 }
                 let evaluation = evaluator.evaluate(chroma: frame, target: step.voicing, detection: nil)
-                currentBestScore = max(currentBestScore, evaluation.score)
+                if soundingCount >= min(minimumSoundingPitchClasses, step.voicing.pitchClasses.count) {
+                    currentBestScore = max(currentBestScore, evaluation.score)
+                }
             }
             if let timestamp {
                 recentFrames.removeAll { $0.timestamp <= timestamp }
@@ -422,7 +424,7 @@ public struct ProgressionTrainer: Sendable {
 
         if beatInStep >= step.beats {
             let outcome: Outcome
-            if currentBestScore >= passScore {
+            if currentUsableFrames > 0 && currentBestScore >= passScore {
                 outcome = .correct
             } else if currentUsableFrames > 0 {
                 outcome = .wrongChord

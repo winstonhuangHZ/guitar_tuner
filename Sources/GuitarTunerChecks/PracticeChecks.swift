@@ -435,6 +435,14 @@ func runProgressionChecks(_ runner: CheckRunner) {
         "a weak or incomplete signal is marked uncertain"
     )
 
+    // A caller can lower the pass threshold. Insufficient evidence must still not pass.
+    var permissiveTrainer = ProgressionTrainer(progression: popInC, passScore: 0.3)
+    for _ in 0..<4 {
+        _ = permissiveTrainer.onBeat(chroma: singleNote)
+    }
+    runner.equal(permissiveTrainer.scores.first?.outcome, .uncertain,
+                 "a partial chord cannot pass with a permissive score threshold")
+
     // A short history keeps a correct frame that arrived slightly before the beat even
     // when the newest frame at the beat itself is silent.
     var windowed = ProgressionTrainer(progression: popInC)
