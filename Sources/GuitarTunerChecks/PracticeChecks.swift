@@ -443,6 +443,17 @@ func runProgressionChecks(_ runner: CheckRunner) {
     runner.equal(permissiveTrainer.scores.first?.outcome, .uncertain,
                  "a partial chord cannot pass with a permissive score threshold")
 
+    let shortProgression = Progression(
+        id: "one-beat", templateID: "one-beat", name: "One beat", detail: "",
+        key: .cMajor, steps: [ProgressionStep(id: 0, voicing: cMajor, beats: 1)]
+    )
+    var shortTrainer = ProgressionTrainer(progression: shortProgression)
+    _ = shortTrainer.onBeat(chroma: chroma(for: cMajor))
+    runner.equal(shortTrainer.scores.first?.outcome, .correct, "one-beat chord can be scored")
+    var shortSilence = ProgressionTrainer(progression: shortProgression)
+    _ = shortSilence.onBeat(chroma: .silent)
+    runner.equal(shortSilence.scores.first?.outcome, .noSignal, "one-beat silence remains no signal")
+
     // A short history keeps a correct frame that arrived slightly before the beat even
     // when the newest frame at the beat itself is silent.
     var windowed = ProgressionTrainer(progression: popInC)

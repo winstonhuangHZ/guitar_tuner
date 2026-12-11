@@ -125,6 +125,7 @@ public final class TunerController {
     public internal(set) var customProgression: CustomProgression?
     public internal(set) var customProgressionError: String?
     var progressionCountInBeats = 0
+    var progressionAwaitingFirstBeat = false
     public internal(set) var progressionKey: ProgressionKey = .cMajor
     public internal(set) var progressionUpdate: ProgressionTrainer.BeatUpdate?
     public internal(set) var isProgressionRunning = false

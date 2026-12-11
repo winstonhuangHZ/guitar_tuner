@@ -375,6 +375,11 @@ public struct ProgressionTrainer: Sendable {
         }
     }
 
+    /// Discards audio captured before a new progression starts.
+    public mutating func discardRecentFrames() {
+        recentFrames.removeAll(keepingCapacity: true)
+    }
+
     /// Feeds one metronome beat plus the recent analysis window.
     ///
     /// Passing `chroma` directly remains useful for deterministic callers. When
@@ -385,7 +390,7 @@ public struct ProgressionTrainer: Sendable {
         let isStepStart = beatInStep == 0
 
         // Judge only after the settle window, and only against the chord that is current.
-        if beatInStep >= settleBeats {
+        if beatInStep >= min(max(0, settleBeats), step.beats - 1) {
             let frames: [ChromaProfile]
             if let timestamp {
                 let cutoff = timestamp - scoreWindow

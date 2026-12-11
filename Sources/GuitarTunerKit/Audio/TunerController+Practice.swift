@@ -264,6 +264,7 @@ public extension TunerController {
             }
             trainer.update(progression: scoringProgression)
             progressionCountInBeats = (customProgression?.countIn ?? 0) * metronomePattern.beats
+            progressionAwaitingFirstBeat = true
             progressionUpdate = nil
             isProgressionRunning = true
             setMetronomeTempo(progression.defaultTempo)
@@ -291,10 +292,18 @@ public extension TunerController {
             progressionCountInBeats -= 1
             return
         }
-        if trainer.isFinished && customProgression?.loops == true { trainer.reset() }
+        // The first click starts the first chord. Score it at the following beat,
+        // after the player has had its full allotted duration.
+        if progressionAwaitingFirstBeat {
+            progressionAwaitingFirstBeat = false
+            trainer.discardRecentFrames()
+            return
+        }
         let update = trainer.onBeat(at: Date.timeIntervalSinceReferenceDate)
         progressionUpdate = update
-        if update?.isFinished == true && customProgression?.loops != true {
+        if update?.isFinished == true && customProgression?.loops == true {
+            trainer.reset()
+        } else if update?.isFinished == true {
             isProgressionRunning = false
             playback.stopMetronome()
             isMetronomeRunning = false
