@@ -22,8 +22,8 @@ struct InstrumentProfilesView: View {
     }
 
     var body: some View {
-        Form {
-            Section("Profiles") {
+        ToolkitPage(title: "Instrument Profiles") {
+            ToolkitSection(title: "Profiles") {
                 ForEach(profiles) { profile in
                     Button {
                         draft = profile
@@ -35,7 +35,7 @@ struct InstrumentProfilesView: View {
                     draft = Profile(tuningID: controller.preset.id, referencePitch: controller.referencePitch)
                 }
             }
-            Section("Instrument") {
+            ToolkitSection(title: "Instrument") {
                 TextField("Name", text: $draft.name)
                 Picker("Tuning", selection: $draft.tuningID) {
                     ForEach(TuningPreset.all + controller.customPresets) { preset in
@@ -47,28 +47,30 @@ struct InstrumentProfilesView: View {
                 TextField("String gauges / set", text: $draft.strings)
                 if tuning == nil { Text("The saved tuning was removed. Choose a tuning to continue.") }
             }
-            HStack {
-                Button("Save") { save() }.disabled(!isValid)
-                Button("Apply profile") {
-                    guard let tuning else { return }
-                    save()
-                    var selection = controller.selection
-                    selection.preset = tuning
-                    selection.referencePitch = draft.referencePitch
-                    selection.stringSelection = .automatic
-                    controller.selection = selection
-                    activeID = draft.id.uuidString
-                    dismiss()
-                }.disabled(!isValid)
-                Button("Delete profile", role: .destructive) {
-                    if activeID == draft.id.uuidString { activeID = "" }
-                    store(profiles.filter { $0.id != draft.id })
-                    draft = Profile()
-                }.disabled(!profiles.contains { $0.id == draft.id })
-                Button("Done") { dismiss() }
+            ToolkitSection {
+                HStack {
+                    Button("Save") { save() }.disabled(!isValid)
+                    Button("Apply profile") {
+                        guard let tuning else { return }
+                        save()
+                        var selection = controller.selection
+                        selection.preset = tuning
+                        selection.referencePitch = draft.referencePitch
+                        selection.stringSelection = .automatic
+                        controller.selection = selection
+                        activeID = draft.id.uuidString
+                        dismiss()
+                    }.disabled(!isValid)
+                    Button("Delete profile", role: .destructive) {
+                        if activeID == draft.id.uuidString { activeID = "" }
+                        store(profiles.filter { $0.id != draft.id })
+                        draft = Profile()
+                    }.disabled(!profiles.contains { $0.id == draft.id })
+                    Button("Done") { dismiss() }
+                }
             }
         }
-        .formStyle(.grouped)
+        .buttonStyle(ToolkitButtonStyle())
         #if os(macOS)
         .frame(minWidth: 470, minHeight: 420)
         #endif

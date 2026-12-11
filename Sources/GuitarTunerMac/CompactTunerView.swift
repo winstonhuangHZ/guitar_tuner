@@ -60,6 +60,7 @@ struct CompactTunerView: View {
                 }.frame(height: 8).accessibilityHidden(true)
             }
             .frame(maxWidth: .infinity)
+            .tunerCard(padding: 12)
 
             Picker("Target", selection: $controller.stringSelection) {
                 Text("Auto").tag(StringSelection.automatic)
@@ -120,8 +121,10 @@ struct CompactTunerView: View {
                 NSApp.terminate(nil)
             }.keyboardShortcut("q")
         }
+        .buttonStyle(ToolkitButtonStyle())
         .padding(14)
         .frame(width: 300)
+        .background(TunerTheme.canvas)
         .background {
             if !needsStartButton { MiniWindowLevel(isFloating: pinsMiniTuner) }
         }

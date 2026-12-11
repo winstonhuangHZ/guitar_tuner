@@ -6,15 +6,36 @@ struct PracticeToolsView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                NavigationLink("Games") { LearningView(controller: controller, modes: LearningMode.games) }
-                NavigationLink("Ear Training") { LearningView(controller: controller, modes: LearningMode.earTraining) }
-                NavigationLink("Progressions") { PracticeProgressView(controller: controller) }
-                NavigationLink("Bend Trainer") { BendTrainerView(controller: controller) }
-                NavigationLink("Instrument Tools") { InstrumentToolsView(controller: controller) }
-                NavigationLink("Practice Journal") { PracticeJournalView() }
+            ToolkitPage(title: "Practice") {
+                ToolkitSection(title: "Training") {
+                    link("Games", symbol: "gamecontroller") {
+                        LearningView(controller: controller, modes: LearningMode.games)
+                    }
+                    link("Ear Training", symbol: "ear") {
+                        LearningView(controller: controller, modes: LearningMode.earTraining)
+                    }
+                    link("Progressions", symbol: "music.note.list") { PracticeProgressView(controller: controller) }
+                    link("Bend Trainer", symbol: "chart.line.uptrend.xyaxis") { BendTrainerView(controller: controller) }
+                }
+                ToolkitSection(title: "Tools & History") {
+                    link("Instrument Tools", symbol: "wrench.and.screwdriver") { InstrumentToolsView(controller: controller) }
+                    link("Practice Journal", symbol: "book.closed") { PracticeJournalView() }
+                }
             }
-            .navigationTitle("Practice")
         }
+    }
+
+    private func link<Destination: View>(
+        _ title: LocalizedStringKey, symbol: String, @ViewBuilder destination: () -> Destination
+    ) -> some View {
+        NavigationLink(destination: destination) {
+            HStack {
+                Image(systemName: symbol).frame(width: 22)
+                Text(title)
+                Spacer()
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            }
+        }
+        .buttonStyle(ToolkitButtonStyle())
     }
 }

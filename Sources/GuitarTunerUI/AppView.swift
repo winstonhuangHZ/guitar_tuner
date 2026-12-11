@@ -105,7 +105,7 @@ public struct AppView: View {
 
     private var guide: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Set up your tuner").font(.title.bold())
+            Text("Set up your tuner").font(.system(.title2, design: .rounded).weight(.semibold))
             Picker("Tuning", selection: $controller.preset) {
                 ForEach(TuningPreset.all + controller.customPresets) { preset in
                     Text("\(preset.instrument) · \(preset.name)").tag(preset)
@@ -116,10 +116,12 @@ public struct AppView: View {
             Button("Continue") {
                 guideSeen = true
                 showsGuide = false
-            }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+            }.buttonStyle(ToolkitButtonStyle(prominent: true)).keyboardShortcut(.defaultAction)
         }
-        .padding(24)
-        .frame(idealWidth: 420)
+        .tunerCard()
+        .padding(20)
+        .frame(idealWidth: 460)
+        .background(TunerTheme.background)
         #if os(iOS)
         .presentationDetents([.medium, .large])
         #endif

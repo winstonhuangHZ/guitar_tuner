@@ -14,14 +14,14 @@ struct ProgressionBuilderView: View {
     }
 
     var body: some View {
-        Form {
-            Section("Saved progressions") {
+        ToolkitPage(title: "Progression Builder") {
+            ToolkitSection(title: "Saved progressions") {
                 ForEach(saved) { item in
                     Button(item.name) { draft = item; error = nil }
                 }
                 Button("New progression") { draft = CustomProgression(); error = nil }
             }
-            Section("Settings") {
+            ToolkitSection(title: "Settings") {
                 TextField("Name", text: $draft.name)
                 Stepper("Tempo \(Int(draft.tempo)) BPM", value: $draft.tempo, in: 30...260, step: 1)
                 Picker("Time signature", selection: $draft.meterID) {
@@ -35,13 +35,13 @@ struct ProgressionBuilderView: View {
                 Toggle("Loop practice", isOn: $draft.loops)
                 Stepper("Count-in bars \(draft.countIn)", value: $draft.countIn, in: 0...2)
             }
-            Section("Chords") {
+            ToolkitSection(title: "Chords") {
                 ForEach(draft.chords.indices, id: \.self) { index in
                     chordEditor(index)
                 }
                 Button("Add chord") { draft.chords.append(.init()) }.disabled(draft.chords.count >= 24)
             }
-            Section("Transfer") {
+            ToolkitSection(title: "Transfer") {
                 TextEditor(text: $transfer).frame(minHeight: 52).accessibilityLabel("Progression JSON")
                 HStack {
                     Button("Show JSON") { export() }
@@ -50,10 +50,10 @@ struct ProgressionBuilderView: View {
                 }
             }
             if let error { Text(error).foregroundStyle(.secondary) }
-            Section {
+            ToolkitSection {
                 HStack {
                     Button("Save") { save() }
-                    Button("Use for practice") { apply() }.buttonStyle(.borderedProminent)
+                    Button("Use for practice") { apply() }.buttonStyle(ToolkitButtonStyle(prominent: true))
                     Button("Delete saved", role: .destructive) {
                         persist(saved.filter { $0.id != draft.id })
                         draft = CustomProgression()
@@ -62,7 +62,7 @@ struct ProgressionBuilderView: View {
                 }
             }
         }
-        .formStyle(.grouped)
+        .buttonStyle(ToolkitButtonStyle())
         #if os(macOS)
         .frame(minWidth: 560, minHeight: 620)
         #endif
@@ -85,7 +85,7 @@ struct ProgressionBuilderView: View {
                 Button("Up") { draft.chords.swapAt(index, index - 1) }.disabled(index == 0)
                 Button("Down") { draft.chords.swapAt(index, index + 1) }.disabled(index + 1 == draft.chords.count)
                 Button("Remove", role: .destructive) { draft.chords.remove(at: index) }.disabled(draft.chords.count <= 1)
-            }.buttonStyle(.borderless)
+            }.buttonStyle(ToolkitButtonStyle())
         }
     }
 

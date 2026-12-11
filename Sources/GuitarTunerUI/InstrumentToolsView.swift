@@ -21,21 +21,24 @@ struct InstrumentToolsView: View {
     @State private var minor = false
 
     var body: some View {
-        Form {
+        ToolkitPage(title: "Instrument Tools") {
             Picker("Tool", selection: $tool) {
                 Text("Intonation").tag(0)
                 Text("String Tension").tag(1)
                 Text("Capo Calculator").tag(2)
                 Text("Circle of Fifths").tag(3)
             }
-            switch tool {
-            case 0: intonation
-            case 1: tension
-            case 2: capo
-            default: fifths
+            .pickerStyle(.segmented)
+            ToolkitSection {
+                switch tool {
+                case 0: intonation
+                case 1: tension
+                case 2: capo
+                default: fifths
+                }
             }
         }
-        .formStyle(.grouped)
+        .buttonStyle(ToolkitButtonStyle())
         .task(id: stage) {
             if stage == 1 || stage == 3 { await controller.requestCapture(for: owner) }
         }
@@ -69,7 +72,7 @@ struct InstrumentToolsView: View {
             }
             Toggle("Adjustable saddle", isOn: $adjustable)
             if let recent = trials.last {
-                Text("12th fret  \(recent, specifier: "%+.1f")¢")
+                Text("12th fret  \(recent, specifier: "%+.1f")¢").font(.system(.title, design: .rounded).weight(.semibold))
                 Text("Stable pitch samples · \(trials.count) trial(s)")
                 if let min = trials.min(), let max = trials.max(), trials.count > 1 {
                     Text("Repeat spread \(max - min, specifier: "%.1f")¢")

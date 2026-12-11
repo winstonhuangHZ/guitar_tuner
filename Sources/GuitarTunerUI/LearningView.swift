@@ -47,10 +47,10 @@ struct LearningView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+        ToolkitPage(title: modes == LearningMode.games ? "Games" : "Ear Training") {
+            ToolkitSection {
                 if let result {
-                    Text("Session complete").font(.title.bold())
+                    Text("Session complete").font(.system(.title, design: .rounded).weight(.semibold))
                     Text("\(result.correct) / \(result.total) correct · \(result.skipped) skipped")
                     if result.total > 0 {
                         Text(Double(result.correct) / Double(result.total), format: .percent.precision(.fractionLength(0)))
@@ -63,7 +63,7 @@ struct LearningView: View {
                     if !confirmationTimes.isEmpty {
                         Text("Mean confirmation time \(confirmationTimes.reduce(0, +) / Double(confirmationTimes.count), specifier: "%.2f") s")
                     }
-                    Button("Practice again") { generate() }
+                    Button("Practice again") { generate() }.buttonStyle(ToolkitButtonStyle(prominent: true))
                     Button("Review missed questions") { begin(result.review) }.disabled(result.review.isEmpty)
                     Button("Setup") { reset() }
                 } else if questions.indices.contains(index) {
@@ -73,9 +73,7 @@ struct LearningView: View {
                 }
                 if let error { Text(error).foregroundStyle(.secondary) }
             }
-            .frame(maxWidth: 560, alignment: .leading)
-            .padding(24)
-            .frame(maxWidth: .infinity)
+            .buttonStyle(ToolkitButtonStyle())
         }
         .onDisappear { reset() }
         .onChange(of: controller.chromaFrame) { _, _ in
@@ -94,12 +92,26 @@ struct LearningView: View {
 
     private var setup: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Picker("Activity", selection: $selection) {
-                ForEach(modes) { Text($0.rawValue).tag($0) }
+            Text("Activity").tunerSectionTitle()
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 145), spacing: 8)], alignment: .leading, spacing: 8) {
+                ForEach(modes) { mode in
+                    Button {
+                        selection = mode
+                    } label: {
+                        HStack {
+                            Text(mode.rawValue)
+                            Spacer(minLength: 0)
+                        }
+                    }
+                    .buttonStyle(ToolkitButtonStyle(prominent: mode == selection))
+                    .accessibilityAddTraits(mode == selection ? .isSelected : [])
+                }
             }.disabled(generating)
+            Divider()
+            Text("Difficulty").tunerSectionTitle()
             Picker("Difficulty", selection: $difficulty) {
                 ForEach(LearningDifficulty.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
-            }
+            }.pickerStyle(.segmented).labelsHidden()
             if selection.usesChordInput || [.name, .shape, .memory].contains(selection) {
                 Picker("Chord range", selection: $chordScope) {
                     Text("Difficulty range").tag(0)
@@ -107,9 +119,10 @@ struct LearningView: View {
                     Text("Favorites").tag(2)
                 }
             }
+            Text("Questions").tunerSectionTitle()
             Picker("Questions", selection: $count) {
                 ForEach([5, 10, 20], id: \.self) { Text("\($0)").tag($0) }
-            }
+            }.pickerStyle(.segmented).labelsHidden()
             if selection == .interval {
                 Picker("Direction", selection: $intervalStyle) {
                     Text("Ascending").tag(0)
@@ -132,7 +145,7 @@ struct LearningView: View {
                 }
             }
             Toggle("Show elapsed time", isOn: $timed)
-            Button("Start") { generate() }.buttonStyle(.borderedProminent).disabled(generating)
+            Button("Start") { generate() }.buttonStyle(ToolkitButtonStyle(prominent: true)).disabled(generating)
             if generating { ProgressView("Generating questions…") }
             let previous = PracticeJournal.shared.sessions.first { $0.mode == selection && !$0.review.isEmpty }
             if let previous, modes == LearningMode.earTraining {
@@ -147,7 +160,7 @@ struct LearningView: View {
     private func session(_ item: LearningQuestion) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("Question \(index + 1) of \(questions.count)").monospacedDigit()
+                Text("Question \(index + 1) of \(questions.count)").tunerSectionTitle().monospacedDigit()
                 Spacer()
                 if timed {
                     TimelineView(.periodic(from: .now, by: 1)) { _ in
@@ -160,10 +173,13 @@ struct LearningView: View {
                 }
                 Button("Exit") { reset() }
             }
+            ProgressView(value: Double(index), total: Double(questions.count))
+                .tint(TunerTheme.accent)
             if activeSince != nil {
-                Text(selection == .memory && memoryVisible ? "Memorize this shape" : item.prompt).font(.title2.bold())
+                Text(selection == .memory && memoryVisible ? "Memorize this shape" : item.prompt).font(.system(.title2, design: .rounded).weight(.semibold))
                 if let diagram = item.diagram, selection.usesChordInput ? showShape : selection != .memory || memoryVisible {
-                    ChordDiagramView(voicing: diagram, revealsName: false).frame(height: 180)
+                    ChordDiagramView(voicing: diagram, revealsName: false)
+                        .frame(height: 180).frame(maxWidth: .infinity).tunerInset()
                 }
                 if !item.audio.isEmpty {
                     HStack {
@@ -183,7 +199,14 @@ struct LearningView: View {
                 if !memoryVisible {
                     if item.shapes.isEmpty {
                         ForEach(item.choices.indices, id: \.self) { option in
-                            Button(item.choices[option]) { submit(option, for: item) }.disabled(answer != nil)
+                            Button { submit(option, for: item) } label: {
+                                HStack {
+                                    Text(item.choices[option])
+                                    Spacer()
+                                    if answer != nil && option == item.correct { Image(systemName: "checkmark") }
+                                    else if answer == option { Image(systemName: "xmark") }
+                                }
+                            }.disabled(answer != nil)
                         }
                     } else {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 135))]) {
@@ -202,7 +225,7 @@ struct LearningView: View {
                 if let answer {
                     Text(answer == item.correct ? "Correct · \(item.explanation)" : "Answer · \(item.explanation)")
                         .fontWeight(.semibold)
-                    Button("Continue") { advance() }.buttonStyle(.borderedProminent)
+                    Button("Continue") { advance() }.buttonStyle(ToolkitButtonStyle(prominent: true))
                 } else {
                     Button("Skip") {
                         skipped += 1
@@ -428,8 +451,8 @@ struct PracticeJournalView: View {
     @State private var error: String?
 
     var body: some View {
-        List {
-            Section("Practice journal") {
+        ToolkitPage(title: "Practice Journal") {
+            ToolkitSection(title: "Activity") {
                 Toggle("Save completed sessions", isOn: $recordsPractice)
                 LabeledContent("Today", value: total(since: Calendar.current.startOfDay(for: .now)))
                 LabeledContent("This week", value: total(since: Calendar.current.dateInterval(of: .weekOfYear, for: .now)?.start ?? .now))
@@ -443,7 +466,7 @@ struct PracticeJournalView: View {
             ForEach(LearningMode.allCases) { mode in
                 let sessions = journal.sessions.filter { $0.mode == mode }
                 if !sessions.isEmpty {
-                    Section(mode.rawValue) {
+                    ToolkitSection(title: LocalizedStringKey(mode.rawValue)) {
                         ForEach(sessions) { session in
                             LabeledContent {
                                 Text("\(session.correct)/\(session.total) · \(session.skipped) skipped")
@@ -455,6 +478,7 @@ struct PracticeJournalView: View {
                 }
             }
         }
+        .buttonStyle(ToolkitButtonStyle())
         .confirmationDialog("Clear all saved practice sessions?", isPresented: $confirmsClear) {
             Button("Clear all", role: .destructive) { journal.clear() }
         }
