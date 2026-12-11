@@ -12,10 +12,12 @@ public struct LearningResult: Codable, Identifiable, Sendable {
     public let skipped: Int
     public let uncertain: Int?
     public let confirmationTimes: [Double]?
+    public let tuning: TuningPreset?
+    public let capo: Int?
     public let review: [LearningQuestion]
 
     public init(mode: LearningMode, difficulty: LearningDifficulty, seconds: Double,
-                correct: Int, total: Int, skipped: Int, review: [LearningQuestion], uncertain: Int = 0, confirmationTimes: [Double] = []) {
+                correct: Int, total: Int, skipped: Int, review: [LearningQuestion], uncertain: Int = 0, confirmationTimes: [Double] = [], tuning: TuningPreset? = nil, capo: Int? = nil) {
         id = UUID()
         date = Date()
         self.mode = mode
@@ -24,6 +26,8 @@ public struct LearningResult: Codable, Identifiable, Sendable {
         self.correct = correct
         self.total = total
         self.skipped = skipped
+        self.tuning = tuning
+        self.capo = capo
         self.review = review
         self.uncertain = uncertain
         self.confirmationTimes = confirmationTimes
