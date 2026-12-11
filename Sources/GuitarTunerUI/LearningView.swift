@@ -158,15 +158,20 @@ struct LearningView: View {
             Toggle("Show elapsed time", isOn: $timed)
             Button("Start") { generate() }.buttonStyle(ToolkitButtonStyle(prominent: true)).disabled(generating)
             if generating { ProgressView("Generating questions…") }
-            let previous = PracticeJournal.shared.sessions.first { session in
-                guard session.mode == selection, !session.review.isEmpty else { return false }
+            let missed = PracticeJournal.shared.sessions.filter { session in
+                guard session.mode == selection, session.difficulty == difficulty else { return false }
                 if modes == LearningMode.earTraining { return true }
                 return session.tuning == controller.preset && session.capo == controller.capoFret
-            }
-            if let previous {
-                Button("Review last session’s missed questions") {
-                    difficulty = previous.difficulty
-                    begin(previous.review)
+            }.flatMap(\.review)
+            if !missed.isEmpty {
+                Button("Practice review questions") {
+                    var pool = missed
+                    var selected: [LearningQuestion] = []
+                    while selected.count < count, let question = pool.randomElement() {
+                        selected.append(question)
+                        pool.removeAll { $0 == question }
+                    }
+                    begin(selected)
                 }
             }
         }
