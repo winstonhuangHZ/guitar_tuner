@@ -93,6 +93,7 @@ struct LearningView: View {
             }
             .buttonStyle(ToolkitButtonStyle())
         }
+        .toggleStyle(ToolkitToggleStyle())
         .onDisappear { reset() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background, activeSince != nil {
@@ -140,9 +141,7 @@ struct LearningView: View {
             }.disabled(generating)
             Divider()
             Text("Difficulty").tunerSectionTitle()
-            Picker("Difficulty", selection: $difficulty) {
-                ForEach(LearningDifficulty.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
-            }.pickerStyle(.segmented).labelsHidden()
+            ToolkitChoiceGroup(title: "Difficulty", selection: $difficulty, values: LearningDifficulty.allCases) { Text($0.rawValue.capitalized) }
             if [.name, .shape, .memory, .build].contains(selection) {
                 Picker("What to practise", selection: $chordScope) {
                     Text("Chords for this level").tag(0)
@@ -180,9 +179,7 @@ struct LearningView: View {
                 }
             }
             Text("Questions").tunerSectionTitle()
-            Picker("Questions", selection: $count) {
-                ForEach([5, 10, 20], id: \.self) { Text("\($0)").tag($0) }
-            }.pickerStyle(.segmented).labelsHidden()
+            ToolkitChoiceGroup(title: "Questions", selection: $count, values: [5, 10, 20]) { Text(String($0)) }
             if selection == .interval {
                 Picker("Direction", selection: $intervalStyle) {
                     Text("Ascending").tag(0)
@@ -246,7 +243,7 @@ struct LearningView: View {
             ProgressView(value: Double(index), total: Double(questions.count))
                 .tint(TunerTheme.accent)
             if activeSince != nil {
-                Text(selection == .memory && memoryVisible ? "Memorize this shape" : item.prompt).font(.system(.title2, design: .rounded).weight(.semibold))
+                Text(selection == .memory && memoryVisible ? "Memorize this shape" : item.prompt).toolkitPageTitle()
                 if let diagram = item.diagram, selection.usesChordInput ? showShape : selection != .memory || memoryVisible {
                     ChordDiagramView(voicing: diagram, revealsName: false)
                         .frame(height: 180).frame(maxWidth: .infinity).tunerInset()
@@ -748,6 +745,7 @@ struct PracticeJournalView: View {
             }
         }
         .buttonStyle(ToolkitButtonStyle())
+        .toggleStyle(ToolkitToggleStyle())
         .confirmationDialog("Clear all saved practice sessions?", isPresented: $confirmsClear) {
             Button("Clear all", role: .destructive) { journal.clear() }
         }

@@ -7,6 +7,7 @@ import SwiftUI
 /// that one string instead of hopping to a neighbour when the pitch drifts.
 public struct StringPickerView: View {
     @AppStorage("leftHandedDiagrams") private var leftHanded = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     public var preset: TuningPreset
     public var selection: StringSelection
     public var referencePitch: Double
@@ -99,6 +100,6 @@ public struct StringPickerView: View {
         .buttonStyle(.plain)
         .accessibilityLabel("\(title), \(subtitle)")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .animation(.easeOut(duration: 0.15), value: isSelected)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: isSelected)
     }
 }

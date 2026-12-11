@@ -25,13 +25,7 @@ public struct TunerControlsView: View {
     private var inputSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Input").tunerSectionTitle()
-            Picker("Input mode", selection: $controller.inputMode) {
-                ForEach(AudioInputMode.allCases) { mode in
-                    Label(mode.displayName, systemImage: mode.symbolName).tag(mode)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
+            ToolkitChoiceGroup(title: "Input mode", selection: $controller.inputMode, values: AudioInputMode.allCases) { Label($0.displayName, systemImage: $0.symbolName) }
 
             Text(controller.inputMode.summary)
                 .font(.caption)
@@ -49,17 +43,15 @@ public struct TunerControlsView: View {
                 HStack(spacing: 10) {
                     Image(systemName: "tuningfork").foregroundStyle(TunerTheme.accent)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(controller.preset.name)
-                            .font(.system(.body, design: .rounded).weight(.medium))
+                        Text("Browse tunings").font(.subheadline.weight(.semibold))
+                        Text(controller.preset.name).font(.callout)
                         Text(presetDetail).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
                 }
-                .padding(.horizontal, 12).padding(.vertical, 10)
-                .background(TunerTheme.subtleFill, in: RoundedRectangle(cornerRadius: 12))
-                .contentShape(Rectangle())
-            }.buttonStyle(.plain)
+                .padding(.vertical, 10)
+            }.buttonStyle(ToolkitButtonStyle())
         }
         .sheet(isPresented: $showsTuningLibrary) {
             TuningLibraryView(controller: controller)

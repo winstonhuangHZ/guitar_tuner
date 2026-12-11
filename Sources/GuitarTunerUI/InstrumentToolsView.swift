@@ -22,14 +22,8 @@ struct InstrumentToolsView: View {
 
     var body: some View {
         ToolkitPage(title: "Instrument Tools") {
-            Picker("Tool", selection: $tool) {
-                Text("Intonation").tag(0)
-                Text("String Tension").tag(1)
-                Text("Capo Calculator").tag(2)
-                Text("Circle of Fifths").tag(3)
-            }
-            .pickerStyle(.segmented)
-            ToolkitSection {
+            ToolkitChoiceGroup(title: "Tool", selection: $tool, values: [0, 1, 2, 3]) { Text(["Intonation", "String Tension", "Capo Calculator", "Circle of Fifths"][$0]) }
+            ToolkitSection(title: LocalizedStringKey(["Intonation", "String tension", "Capo calculator", "Circle of fifths"][tool])) {
                 switch tool {
                 case 0: intonation
                 case 1: tension
@@ -39,6 +33,7 @@ struct InstrumentToolsView: View {
             }
         }
         .buttonStyle(ToolkitButtonStyle())
+        .toggleStyle(ToolkitToggleStyle())
         .task(id: stage) {
             if stage == 1 || stage == 3 { await controller.requestCapture(for: owner) }
         }

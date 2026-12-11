@@ -179,8 +179,8 @@ public struct TunerGaugeView: View {
         .frame(width: radius * 1.02)
         .offset(y: radius * 0.06)
         .opacity(reading.isHeld ? 0.72 : 1)
-        .animation(.easeOut(duration: 0.18), value: reading.isSignalPresent)
-        .animation(.easeOut(duration: 0.25), value: reading.isHeld)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: reading.isSignalPresent)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: reading.isHeld)
     }
 
     private var targetLabel: String {

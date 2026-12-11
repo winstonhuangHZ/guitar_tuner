@@ -19,17 +19,23 @@ struct GameHubView: View {
     var body: some View {
         ToolkitPage(title: "Games") {
             card(.quickTimeAttack, symbol: "play.fill", description: "Start Time Attack with your saved setup.")
-            card(.timeAttack, symbol: "timer", description: "Name chord shapes against the clock.")
-            card(.hunt, symbol: "scope", description: "Find notes on the fretboard.")
-            card(.pitch, symbol: "waveform", description: "Listen and choose higher or lower.")
-            card(.learning, symbol: "guitars", description: "Practise chord shapes, memory, playing and switching.")
-            card(.ear, symbol: "ear", description: "Train intervals, harmony, scales, rhythm and pitch.")
+            Text("Games").tunerSectionTitle()
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: 10)], alignment: .leading, spacing: 10) {
+                card(.timeAttack, symbol: "timer", description: "Name chord shapes against the clock.")
+                card(.hunt, symbol: "scope", description: "Find notes on the fretboard.")
+                card(.pitch, symbol: "waveform", description: "Listen and choose higher or lower.")
+            }
+            Text("Practice").tunerSectionTitle()
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: 10)], alignment: .leading, spacing: 10) {
+                card(.learning, symbol: "guitars", description: "Practise chord shapes, memory, playing and switching.")
+                card(.ear, symbol: "ear", description: "Train intervals, harmony, scales, rhythm and pitch.")
+            }
         }
         .sheet(item: $activity) { activity in
             VStack(spacing: 0) {
                 HStack {
                     Spacer()
-                    Button("Done") { self.activity = nil }
+                    Button("Done") { self.activity = nil }.buttonStyle(ToolkitButtonStyle())
                 }
                 .padding()
                 switch activity {
@@ -42,7 +48,7 @@ struct GameHubView: View {
                 }
             }
             #if os(macOS)
-            .frame(minWidth: 640, minHeight: 650)
+            .frame(minWidth: 570, minHeight: 530)
             #endif
         }
     }
@@ -61,6 +67,6 @@ struct GameHubView: View {
             }
             .padding(.vertical, 10)
         }
-        .buttonStyle(ToolkitButtonStyle())
+        .buttonStyle(ToolkitButtonStyle(prominent: activity == .quickTimeAttack))
     }
 }

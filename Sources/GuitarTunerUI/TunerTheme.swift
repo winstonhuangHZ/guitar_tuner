@@ -42,15 +42,26 @@ public enum TunerTheme {
     public static let idle = adaptive(light: 0.62, dark: 0.56)
     public static let accent = adaptive(light: 0.18, dark: 0.85)
 
+    public static let cardRadius: CGFloat = 14
+    public static let controlRadius: CGFloat = 9
+    public static let pageInset: CGFloat = 20
+    public static var controlHeight: CGFloat {
+        #if os(macOS)
+        34
+        #else
+        44
+        #endif
+    }
+
     // MARK: Surfaces
 
     /// Page background: white with the faintest grey so white cards still read as cards.
-    public static let canvas = adaptive(light: 0.975, dark: 0.09)
-    public static let surface = adaptive(light: 1, dark: 0.15)
+    public static let canvas = adaptive(light: 0.965, dark: 0.075)
+    public static let surface = adaptive(light: 0.995, dark: 0.125)
     /// Unfilled meter / gauge track.
     public static let track = Color.primary.opacity(0.07)
     /// Card and control outlines.
-    public static let hairline = Color.primary.opacity(0.08)
+    public static let hairline = Color.primary.opacity(0.12)
     /// Inset areas (spectrum, history, chips).
     public static let subtleFill = Color.primary.opacity(0.035)
     /// Text on top of `accent`.
@@ -96,15 +107,20 @@ public enum TunerFormat {
 }
 
 public extension View {
+    func toolkitPageTitle() -> some View {
+        font(.title2.weight(.semibold))
+            .accessibilityAddTraits(.isHeader)
+    }
+
     func tunerCard(padding: CGFloat = 16) -> some View {
         self
             .padding(padding)
             .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                RoundedRectangle(cornerRadius: TunerTheme.cardRadius, style: .continuous)
                     .fill(TunerTheme.surface)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                RoundedRectangle(cornerRadius: TunerTheme.cardRadius, style: .continuous)
                     .strokeBorder(TunerTheme.hairline, lineWidth: 1)
             )
 

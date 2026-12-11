@@ -6,6 +6,7 @@ import SwiftUI
 /// Showing the gate matters: if the meter never reaches the marker, the tuner is
 /// deliberately ignoring the signal, and the player knows to play louder or move closer.
 public struct LevelMeterView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     public var level: Double
     public var rms: Double
     public var gate: Double
@@ -54,7 +55,7 @@ public struct LevelMeterView: View {
                             )
                         )
                         .frame(width: max(0, min(level, 1)) * width)
-                        .animation(.linear(duration: 0.08), value: level)
+                        .animation(reduceMotion ? nil : .linear(duration: 0.08), value: level)
 
                     // RMS gate marker.
                     RoundedRectangle(cornerRadius: 1)

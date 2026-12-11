@@ -16,3 +16,11 @@ The interaction spec governs the three games. The game design document governs t
 ## Native run
 
 On macOS 14 or newer with Swift 6, run `swift run GuitarTunerChecks` and `swift run GuitarTunerMac` from the repository. Use the Games sidebar and Practice Journal for the checks above. On iOS, generate and run the project from `Platforms/iOS/project.yml` as described in the README, then open **Practice → Games** on an iPhone. Check touch, VoiceOver, light and dark appearance, and audio replay and interruption on the actual device.
+
+## UI polish screenshot pass
+
+On macOS, capture the workspace at default width and after narrowing it until the tuner or metronome stacks. Capture the menu-bar tuner, Mini Tuner, and Tuning Library with a searched preset previewed and the applied preset still visible. In Games, capture the first playable screen of Time Attack, Hunt and Pitch Challenge. Open Settings and confirm the appearance selection applies to the workspace and both compact tuners.
+
+On iPhone, capture the tuner, tuning-library search, Games hub and Hunt grid at a narrow width and a large Dynamic Type size. Check that the bottom workspace controls scroll, the Hunt board pans, and **Use tuning** stays reachable. Repeat representative screens in dark appearance.
+
+Use keyboard focus on Mac and VoiceOver on iPhone to select a short choice, change a toggle, start a round, and exit it. Verify selection is announced and the correct answer is not revealed by the chord diagram or pitch prompt. Enable Reduce Motion and verify the tuner needle and metronome remain readable without interpolation or scaling. Use the interaction checks above for scoring and audio.

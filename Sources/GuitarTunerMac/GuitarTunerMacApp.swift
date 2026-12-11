@@ -49,6 +49,7 @@ struct GuitarTunerMacApp: App {
         }
         MenuBarExtra {
             CompactTunerView(controller: controller, needsStartButton: true)
+                .preferredColorScheme(TunerTheme.preferredScheme(appearance))
         } label: {
             MenuTunerLabel(controller: controller)
         }
@@ -56,6 +57,7 @@ struct GuitarTunerMacApp: App {
 
         Window("Mini Tuner", id: "mini-tuner") {
             CompactTunerView(controller: controller, needsStartButton: false)
+                .preferredColorScheme(TunerTheme.preferredScheme(appearance))
         }
         .windowResizability(.contentSize)
 

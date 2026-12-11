@@ -89,7 +89,7 @@ struct ChordTimeAttackView: View {
             }
         }
         .onDisappear { game = nil }
-        .sheet(isPresented: $showsCustom) { customSetup }
+        .sheet(isPresented: $showsCustom) { customSetup.toggleStyle(ToolkitToggleStyle()) }
         .sheet(isPresented: $showsLearning) {
             VStack {
                 HStack {
@@ -133,10 +133,7 @@ struct ChordTimeAttackView: View {
                     .buttonStyle(ToolkitButtonStyle(prominent: pack == option))
                     .accessibilityAddTraits(pack == option ? .isSelected : [])
                 }
-                Picker("Challenge duration", selection: $duration) {
-                    ForEach([30, 60, 120], id: \.self) { Text("\($0) sec").tag($0) }
-                }
-                .pickerStyle(.segmented)
+                ToolkitChoiceGroup(title: "Challenge duration", selection: $duration, values: [30, 60, 120]) { Text("\($0) sec") }
                 if pool.count < 2 {
                     Text("Choose a pack with at least two playable chords for this tuning.")
                         .foregroundStyle(.secondary)
@@ -172,8 +169,16 @@ struct ChordTimeAttackView: View {
 
     private func play(_ session: ChordTimeAttack) -> some View {
         VStack(spacing: 16) {
-            Text("Score \(session.score) · Streak \(session.streak) · Question \(session.number)")
-                .font(.headline.monospacedDigit())
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 105), spacing: 12)], spacing: 12) {
+                ToolkitMetric(title: "Score", value: String(session.score))
+                ToolkitMetric(title: "Streak", value: String(session.streak))
+                ToolkitMetric(title: "Question", value: String(session.number))
+                if !session.finished {
+                    ToolkitMetric(title: "Time left", value: Duration.seconds(session.remaining.rounded(.up))
+                        .formatted(.time(pattern: .minuteSecond)))
+                }
+            }
+            .tunerCard(padding: 14)
             if session.finished {
                 let best = PracticeJournal.shared.games.filter { $0.game == .timeAttack && $0.configuration == bestKey }
                     .compactMap { $0.metrics["score"] }.max() ?? session.score
@@ -182,11 +187,13 @@ struct ChordTimeAttackView: View {
                 Text("Personal best \(best)")
                 Button("Play again") { start() }.buttonStyle(ToolkitButtonStyle(prominent: true))
             } else {
-                Text("\(Int(session.remaining.rounded(.up))) seconds left").monospacedDigit()
                 if session.running {
                     if let diagram {
                         ChordDiagramView(voicing: diagram, showsFretNumbers: input.capo > 0, revealsName: false)
                             .frame(maxHeight: 250)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                            .tunerInset()
                     }
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())]) {
                         ForEach(session.choices.indices, id: \.self) { index in
@@ -207,6 +214,7 @@ struct ChordTimeAttackView: View {
             }
             Button(session.finished ? "Back to setup" : "Quit") { game = nil }
         }
+        .buttonStyle(ToolkitButtonStyle())
         #if os(macOS)
         .focusable()
         .focused($gameFocused)

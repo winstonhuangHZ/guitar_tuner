@@ -5,6 +5,7 @@ import SwiftUI
 /// pulse. Timing itself is sample-accurate in the audio engine; this view only displays it.
 public struct MetronomeView: View {
     @Bindable public var controller: TunerController
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var tapTimes: [TimeInterval] = []
 
     public init(controller: TunerController) {
@@ -12,39 +13,36 @@ public struct MetronomeView: View {
     }
 
     public var body: some View {
-        ZStack {
-            TunerTheme.background
-            #if os(macOS)
+        ScrollView {
             VStack(spacing: 16) {
                 header
-                HStack(alignment: .top, spacing: 16) {
-                    VStack(spacing: 16) { beatCard; tempoCard; optionsCard }.frame(maxWidth: .infinity)
-                    patternCard.frame(maxWidth: .infinity)
-                }.frame(maxHeight: .infinity, alignment: .top)
-            }.padding(20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            #else
-            ScrollView {
-                VStack(spacing: 16) {
-                    header
-                    beatCard
-                    patternCard
-                    tempoCard
-                    optionsCard
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: 16) {
+                        VStack(spacing: 16) { beatCard; tempoCard }
+                            .frame(minWidth: 330, maxWidth: .infinity)
+                        VStack(spacing: 16) { patternCard; optionsCard }
+                            .frame(minWidth: 260, maxWidth: .infinity)
+                    }
+                    VStack(spacing: 16) {
+                        beatCard
+                        tempoCard
+                        patternCard
+                        optionsCard
+                    }
                 }
-                .padding(20)
-                .frame(maxWidth: 640)
-                .frame(maxWidth: .infinity)
             }
-            #endif
+            .padding(TunerTheme.pageInset)
+            .frame(maxWidth: 950)
+            .frame(maxWidth: .infinity)
         }
-
+        .background(TunerTheme.background)
     }
 
     private var header: some View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Metronome")
-                    .font(.system(.title2, design: .rounded).weight(.semibold))
+                    .toolkitPageTitle()
                 Text(controller.metronomePattern.displayName)
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -57,22 +55,8 @@ public struct MetronomeView: View {
                     controller.isMetronomeRunning ? "Stop" : "Start",
                     systemImage: controller.isMetronomeRunning ? "stop.fill" : "play.fill"
                 )
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(controller.isMetronomeRunning ? TunerTheme.surface : TunerTheme.accent)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(
-                            controller.isMetronomeRunning ? TunerTheme.hairline : .clear,
-                            lineWidth: 1
-                        )
-                )
-                .foregroundStyle(controller.isMetronomeRunning ? Color.primary : TunerTheme.onAccent)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(ToolkitButtonStyle(prominent: !controller.isMetronomeRunning))
         }
     }
 
@@ -90,8 +74,8 @@ public struct MetronomeView: View {
             }
             .frame(maxWidth: .infinity)
 
-            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !controller.isMetronomeRunning)) { context in
-                let pulse = beatPulse(at: context.date)
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion || !controller.isMetronomeRunning)) { context in
+                let pulse = reduceMotion ? 0 : beatPulse(at: context.date)
                 Text("\(controller.metronomeTempo.rounded(), specifier: "%.0f") BPM")
                     .font(.system(size: 40, weight: .semibold, design: .rounded))
                     .monospacedDigit()
@@ -177,16 +161,16 @@ public struct MetronomeView: View {
                 Text("Tempo").tunerSectionTitle()
                 Spacer()
                 Button("Tap") { tapped() }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(ToolkitButtonStyle())
                     .controlSize(.small)
                 Button("−") { controller.setMetronomeTempo(controller.metronomeTempo - 1) }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(ToolkitButtonStyle())
                     .controlSize(.small)
                 Button("+") { controller.setMetronomeTempo(controller.metronomeTempo + 1) }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(ToolkitButtonStyle())
                     .controlSize(.small)
                 Button("Common") { controller.setMetronomeTempo(90) }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(ToolkitButtonStyle())
                     .controlSize(.small)
             }
             Slider(
@@ -207,27 +191,31 @@ public struct MetronomeView: View {
     }
 
     private var optionsCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Toggle(
-                "Accent the downbeat and group starts",
-                isOn: Binding(
-                    get: { controller.metronomeAccentsEnabled },
-                    set: { controller.setMetronomeAccents($0) }
+        DisclosureGroup("Playback options") {
+            VStack(alignment: .leading, spacing: 12) {
+                Toggle(
+                    "Accent the downbeat and group starts",
+                    isOn: Binding(
+                        get: { controller.metronomeAccentsEnabled },
+                        set: { controller.setMetronomeAccents($0) }
+                    )
                 )
-            )
-            .toggleStyle(.switch)
+                .toggleStyle(ToolkitToggleStyle())
 
-            HStack {
-                Text("Volume").tunerSectionTitle()
-                Slider(
-                    value: Binding(
-                        get: { controller.metronomeVolume },
-                        set: { controller.setMetronomeVolume($0) }
-                    ),
-                    in: 0...1
-                )
-                .tint(TunerTheme.inTune)
+                HStack {
+                    Text("Volume").tunerSectionTitle()
+                    Slider(
+                        value: Binding(
+                            get: { controller.metronomeVolume },
+                            set: { controller.setMetronomeVolume($0) }
+                        ),
+                        in: 0...1
+                    )
+                    .tint(TunerTheme.inTune)
+                    .accessibilityLabel("Metronome volume")
+                }
             }
+            .padding(.top, 12)
         }
         .tunerCard()
     }

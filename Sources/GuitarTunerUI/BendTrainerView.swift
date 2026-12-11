@@ -30,7 +30,7 @@ struct BendTrainerView: View {
                             Button("Half step") { reset(100) }
                             Button("Whole step") { reset(200) }
                             Button("1½ steps") { reset(300) }
-                        }.buttonStyle(.bordered)
+                        }.buttonStyle(ToolkitButtonStyle())
                         HStack {
                             Text("Target")
                             Slider(value: Binding(get: { session.targetCents }, set: { reset($0) }), in: 25...400, step: 25)
@@ -50,8 +50,8 @@ struct BendTrainerView: View {
                         }
                         HStack {
                             Button("Lock note") { controller.bendSession.lock(); controller.saveBendSession() }
-                                .buttonStyle(.borderedProminent).disabled(!session.canLock)
-                            Button("New attempt") { reset(session.targetCents) }.buttonStyle(.bordered)
+                                .buttonStyle(ToolkitButtonStyle(prominent: true)).disabled(!session.canLock)
+                            Button("New attempt") { reset(session.targetCents) }.buttonStyle(ToolkitButtonStyle())
                             Spacer()
                             Text(statusText).font(.caption).foregroundStyle(.secondary)
                         }
@@ -68,7 +68,7 @@ struct BendTrainerView: View {
                             .font(.caption).foregroundStyle(.secondary)
                     }.tunerCard()
                     if let message = controller.status.message { Text(message).foregroundStyle(TunerTheme.sharp) }
-                    if !controller.isRunning { Button("Start listening") { Task { await controller.requestCapture(for: captureOwner) } }.buttonStyle(.borderedProminent) }
+                    if !controller.isRunning { Button("Start listening") { Task { await controller.requestCapture(for: captureOwner) } }.buttonStyle(ToolkitButtonStyle(prominent: true)) }
                 }.padding(20).frame(maxWidth: 640).frame(maxWidth: .infinity)
             }
             #endif
@@ -96,7 +96,7 @@ struct BendTrainerView: View {
                         Button("½ step") { reset(100) }
                         Button("Whole step") { reset(200) }
                         Button("1½ steps") { reset(300) }
-                    }.buttonStyle(.bordered)
+                    }.buttonStyle(ToolkitButtonStyle())
                     HStack {
                         Slider(value: Binding(get: { session.targetCents }, set: { reset($0) }), in: 25...400, step: 25)
                         Text("+\(Int(session.targetCents))¢").monospacedDigit().frame(width: 60)
@@ -105,8 +105,8 @@ struct BendTrainerView: View {
                     Text("Starting note → target").font(.caption).foregroundStyle(.secondary)
                     Text("\(baseName) → \(targetName)").font(.title2.weight(.semibold))
                     HStack {
-                        Button("Lock note") { controller.bendSession.lock(); controller.saveBendSession() }.buttonStyle(.borderedProminent).disabled(!session.canLock)
-                        Button("New attempt") { reset(session.targetCents) }.buttonStyle(.bordered)
+                        Button("Lock note") { controller.bendSession.lock(); controller.saveBendSession() }.buttonStyle(ToolkitButtonStyle(prominent: true)).disabled(!session.canLock)
+                        Button("New attempt") { reset(session.targetCents) }.buttonStyle(ToolkitButtonStyle())
                     }
                     Text(statusText).font(.callout).foregroundStyle(.secondary)
                     Text("Hold within ±10¢ for 0.5 seconds, then release.").font(.caption).foregroundStyle(.secondary)

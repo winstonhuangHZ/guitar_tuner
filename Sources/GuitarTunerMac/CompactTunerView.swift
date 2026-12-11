@@ -23,11 +23,25 @@ struct CompactTunerView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Picker("Tuning", selection: $controller.preset) {
-                ForEach(TuningPreset.all + controller.customPresets) { preset in
-                    Text("\(preset.instrument) · \(preset.name)").tag(preset)
+            HStack {
+                Label(needsStartButton ? "Tuner" : "Mini Tuner", systemImage: "tuningfork")
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                if controller.capoFret > 0 {
+                    Text("Capo \(controller.capoFret)").font(.caption).foregroundStyle(.secondary)
                 }
             }
+            Menu {
+                Picker("Tuning", selection: $controller.preset) {
+                    ForEach(TuningPreset.all + controller.customPresets) { preset in
+                        Text("\(preset.instrument) · \(preset.name)").tag(preset)
+                    }
+                }
+            } label: {
+                Label(controller.preset.name, systemImage: "slider.horizontal.3")
+            }
+            .accessibilityLabel("Tuning, \(controller.preset.name)")
             let shortcuts = quick.tunings(in: Array(quick.favoriteTunings + quick.recentTunings.filter { !quick.favoriteTunings.contains($0) }),
                                           custom: controller.customPresets)
             if !shortcuts.isEmpty {
@@ -37,10 +51,6 @@ struct CompactTunerView: View {
                     }
                 }
             }
-            if controller.capoFret > 0 {
-                Text("Capo \(controller.capoFret)").font(.caption)
-            }
-
             VStack(spacing: 4) {
                 Text(controller.reading.isHeld ? "—" : controller.reading.note?.description() ?? "—")
                     .font(.system(size: 38, weight: .semibold, design: .monospaced))
@@ -52,7 +62,7 @@ struct CompactTunerView: View {
                     Capsule().fill(.secondary.opacity(0.25))
                         .overlay(alignment: .leading) {
                             Circle()
-                                .fill(Color.accentColor)
+                                .fill(TunerTheme.accent)
                                 .frame(width: 8, height: 8)
                                 .offset(x: (proxy.size.width - 8) * (controller.reading.needleCents() + 50) / 100)
                                 .opacity(cents == nil ? 0 : 1)
@@ -88,6 +98,7 @@ struct CompactTunerView: View {
                         Task { await controller.requestCapture(for: owner) }
                     }
                 }
+                .buttonStyle(ToolkitButtonStyle(prominent: true))
                 Button("Reference") {
                     let id: Int
                     if case .locked(let stringID) = controller.stringSelection { id = stringID }
@@ -95,11 +106,14 @@ struct CompactTunerView: View {
                     controller.playReferenceTone(stringIndex: id)
                 }.disabled(controller.preset.strings.isEmpty)
             }
-            if needsStartButton {
-                Toggle("Show pitch in menu bar", isOn: $showsMenuBarPitch)
-            } else {
-                Toggle("Keep window on top", isOn: $pinsMiniTuner)
+            DisclosureGroup("Preferences") {
+                if needsStartButton {
+                    Toggle("Show pitch in menu bar", isOn: $showsMenuBarPitch)
+                } else {
+                    Toggle("Keep window on top", isOn: $pinsMiniTuner)
+                }
             }
+            .toggleStyle(ToolkitToggleStyle())
             Divider()
             Button("Open Guitar Toolkit") {
                 openWindow(id: "workspace")
@@ -123,7 +137,7 @@ struct CompactTunerView: View {
         }
         .buttonStyle(ToolkitButtonStyle())
         .padding(14)
-        .frame(width: 300)
+        .frame(width: 320)
         .background(TunerTheme.canvas)
         .background {
             if !needsStartButton { MiniWindowLevel(isFloating: pinsMiniTuner) }

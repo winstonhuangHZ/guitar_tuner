@@ -60,7 +60,10 @@ struct FretboardHuntView: View {
                 case .namePosition: Text("Name the marked position").font(.title)
                 }
                 if mode != .namePosition {
-                    Text("\(round.found.count) / \(mode == .findAll ? round.answers.count : 1) found · \(round.mistakes) mistakes")
+                    HStack {
+                        ToolkitMetric(title: "Found", value: "\(round.found.count) / \(mode == .findAll ? round.answers.count : 1)")
+                        ToolkitMetric(title: "Mistakes", value: String(round.mistakes))
+                    }.tunerCard(padding: 12)
                 }
                 ScrollView(.horizontal) {
                     Grid(alignment: .leading, horizontalSpacing: 4, verticalSpacing: 4) {
@@ -82,7 +85,9 @@ struct FretboardHuntView: View {
                                     } label: {
                                         Text(found ? "\(note) ✓" : marked ? "◆" : wrong ? "×" : "·")
                                             .frame(minWidth: 44, minHeight: 44)
-                                            .background(found || marked ? TunerTheme.track : TunerTheme.subtleFill)
+                                            .background(found || marked ? TunerTheme.track : TunerTheme.subtleFill,
+                                                        in: RoundedRectangle(cornerRadius: 6))
+                                            .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(TunerTheme.hairline) }
                                             .contentShape(Rectangle())
                                     }
                                     .buttonStyle(.plain)
@@ -93,7 +98,9 @@ struct FretboardHuntView: View {
                             }
                         }
                     }
+                    .padding(8)
                 }
+                .tunerInset()
                 if mode == .namePosition {
                     let notes = pitchClasses.sorted()
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 60))]) {
@@ -160,6 +167,8 @@ struct FretboardHuntView: View {
                 if positions.isEmpty { Text("Choose filters with at least one playable position.").foregroundStyle(.secondary) }
             }
         }
+        .buttonStyle(ToolkitButtonStyle())
+        .toggleStyle(ToolkitToggleStyle())
         .task(id: roundID) {
             guard let deadline else { return }
             let token = roundID

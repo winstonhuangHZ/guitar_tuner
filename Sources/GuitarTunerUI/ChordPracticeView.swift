@@ -125,7 +125,7 @@ public struct ChordPracticeView: View {
     private var header: some View {
         HStack {
             VStack(alignment: .leading, spacing: 3) {
-                Text("Chord practice").font(.system(.title2, design: .rounded).weight(.semibold))
+                Text("Chord practice").toolkitPageTitle()
                 Text("\(controller.preset.name) · \(soundingTuning.noteSummary)")
                     .font(.caption).foregroundStyle(.secondary)
                 if controller.capoFret > 0 {
@@ -135,7 +135,7 @@ public struct ChordPracticeView: View {
             }
             Spacer()
             if !controller.isRunning {
-                Button("Listen") { Task { await controller.requestCapture(for: captureOwner, workload: .chord) } }.buttonStyle(.borderedProminent)
+                Button("Listen") { Task { await controller.requestCapture(for: captureOwner, workload: .chord) } }.buttonStyle(ToolkitButtonStyle(prominent: true))
             }
         }
     }
@@ -178,7 +178,7 @@ public struct ChordPracticeView: View {
                 HStack {
                     ForEach(NoteName.allCases, id: \.self) { root in
                         Button(root.sharpName) { selectedRoot = root }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(ToolkitButtonStyle())
                             .tint(root == selectedRoot ? TunerTheme.accent : .secondary)
                     }
                 }
@@ -226,7 +226,7 @@ public struct ChordPracticeView: View {
                 .font(.caption).foregroundStyle(.secondary)
             Button { controller.playPracticeChord(capoFret: 0) } label: {
                 Label("Hear this chord", systemImage: "speaker.wave.2.fill")
-            }.buttonStyle(.borderedProminent)
+            }.buttonStyle(ToolkitButtonStyle(prominent: true))
         }.tunerCard()
     }
 
@@ -245,7 +245,7 @@ public struct ChordPracticeView: View {
                                 checkReady = false
                                 checkStarted = Date.timeIntervalSinceReferenceDate
                             }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(ToolkitButtonStyle())
                             .tint(checkedString == index ? TunerTheme.accent : .secondary)
                         }
                     }

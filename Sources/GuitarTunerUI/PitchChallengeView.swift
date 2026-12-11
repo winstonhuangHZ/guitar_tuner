@@ -43,21 +43,30 @@ struct PitchChallengeView: View {
                     Button("Resume") { paused = false }
                 } else {
                     ToolkitSection {
-                        Text("A → B").font(.largeTitle)
+                        HStack(spacing: 14) {
+                            Image(systemName: "waveform").accessibilityHidden(true)
+                            Text("A → B").font(.largeTitle.weight(.semibold))
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         Text("Is B higher or lower?").font(.headline)
                         Button(plays == 0 ? "Play A → B" : "Replay A → B", systemImage: "speaker.wave.2") {
                             play()
                         }
+                        .buttonStyle(ToolkitButtonStyle(prominent: true))
                         .disabled(playback != nil)
                         if playback != nil { Text("Listening…") }
                     }
                     HStack {
-                        Button("↓ Lower") { answer(higher: false) }
-                        Button("↑ Higher") { answer(higher: true) }
+                        Button { answer(higher: false) } label: {
+                            Label("Lower", systemImage: "arrow.down").frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        Button { answer(higher: true) } label: {
+                            Label("Higher", systemImage: "arrow.up").frame(maxWidth: .infinity, minHeight: 44)
+                        }
                     }
                     .buttonStyle(ToolkitButtonStyle())
                     .disabled(!listened || playback != nil)
-                    HStack {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 54))]) {
                         ForEach(PitchChallengeRound.offsets, id: \.self) { offset in
                             Text(round.cents == offset ? "✓ \(offset)¢" : "\(offset)¢")
                                 .padding(5)
@@ -74,9 +83,9 @@ struct PitchChallengeView: View {
                 }
                 Button("End round") { reset() }
             } else {
-                Picker("Difficulty", selection: $fixed) {
-                    Text("Adaptive").tag(0)
-                    ForEach(PitchChallengeRound.offsets, id: \.self) { Text("\($0)¢").tag($0) }
+                Text("Pitch difference").tunerSectionTitle()
+                ToolkitChoiceGroup(title: "Pitch difference", selection: $fixed, values: [0] + PitchChallengeRound.offsets) {
+                    Text($0 == 0 ? "Adaptive" : "\($0)¢")
                 }
                 Slider(value: $volume, in: 0...1) { Text("Playback volume") }
                 Button("Start") { start() }.buttonStyle(ToolkitButtonStyle(prominent: true))
@@ -85,6 +94,7 @@ struct PitchChallengeView: View {
                 }
             }
         }
+        .buttonStyle(ToolkitButtonStyle())
         .onDisappear { reset() }
         .onChange(of: controller.isRunning) { _, isRunning in
             if isRunning, playback != nil {

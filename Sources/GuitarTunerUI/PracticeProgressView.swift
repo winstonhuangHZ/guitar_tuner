@@ -22,8 +22,7 @@ public struct PracticeProgressView: View {
                 HStack(alignment: .top, spacing: 16) {
                     progressionCard.frame(maxWidth: .infinity)
                     VStack(alignment: .leading, spacing: 12) {
-                        Picker("Details", selection: $showsHistory) { Text("This run").tag(false); Text("Tuning history").tag(true) }
-                            .pickerStyle(.segmented).labelsHidden()
+                        ToolkitChoiceGroup(title: "Details", selection: $showsHistory, values: [false, true]) { Text($0 ? "Tuning history" : "This run") }
                         if showsHistory { ScrollView { historyCard } } else { scoreCard }
                     }.frame(maxWidth: .infinity)
                 }.frame(maxHeight: .infinity, alignment: .top)
@@ -60,7 +59,7 @@ public struct PracticeProgressView: View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Practice")
-                    .font(.system(.title2, design: .rounded).weight(.semibold))
+                    .toolkitPageTitle()
                 Text("Chord changes with the metronome, plus how your guitar drifts")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -260,10 +259,10 @@ public struct PracticeProgressView: View {
             }
             HStack {
                 Button("Reset run") { controller.resetProgression() }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(ToolkitButtonStyle())
                     .controlSize(.small)
                 Button("Hear it") { controller.playProgressionReference() }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(ToolkitButtonStyle())
                     .controlSize(.small)
                 Spacer()
             }

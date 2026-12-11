@@ -56,6 +56,11 @@ struct MacWorkspaceView: View {
     var body: some View {
         NavigationSplitView {
             VStack(spacing: 0) {
+                Label("Guitar Toolkit", systemImage: "tuningfork")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(14)
+                    .accessibilityAddTraits(.isHeader)
                 List(selection: $selection) {
                     Section("Workspace") {
                         row(.tuner)
@@ -76,6 +81,7 @@ struct MacWorkspaceView: View {
                     }
                 }
                 .listStyle(.sidebar)
+                .scrollContentBackground(.hidden)
                 Button { showsSettings = true } label: {
                     Label("Settings", systemImage: "gearshape")
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -85,6 +91,7 @@ struct MacWorkspaceView: View {
                 .buttonStyle(.plain)
                 .padding(.horizontal, 8).padding(.bottom, 10)
             }
+            .background(TunerTheme.surface)
             .navigationSplitViewColumnWidth(min: 180, ideal: 210, max: 260)
         } detail: {
             Group {
@@ -102,13 +109,13 @@ struct MacWorkspaceView: View {
                 case .tools: InstrumentToolsView(controller: controller)
                 }
             }
-            .frame(minWidth: 740, minHeight: 740)
+            .frame(minWidth: 640, minHeight: 560)
         }
         .tint(TunerTheme.accent)
         .sheet(isPresented: $showsSettings) { SettingsView(controller: controller) }
     }
     private func row(_ page: Page) -> some View {
-        Label(page.title, systemImage: page.symbol).tag(page)
+        Label(page.title, systemImage: page.symbol).padding(.vertical, 3).tag(page)
     }
 }
 #endif

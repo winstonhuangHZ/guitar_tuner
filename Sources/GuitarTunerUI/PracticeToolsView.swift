@@ -7,7 +7,7 @@ struct PracticeToolsView: View {
     var body: some View {
         NavigationStack {
             ToolkitPage(title: "Practice") {
-                ToolkitSection(title: "Training") {
+                ToolkitSection(title: "Play and listen") {
                     link("Games", symbol: "gamecontroller") {
                         GameHubView(controller: controller)
                     }
@@ -17,7 +17,7 @@ struct PracticeToolsView: View {
                     link("Progressions", symbol: "music.note.list") { PracticeProgressView(controller: controller) }
                     link("Bend Trainer", symbol: "chart.line.uptrend.xyaxis") { BendTrainerView(controller: controller) }
                 }
-                ToolkitSection(title: "Tools & History") {
+                ToolkitSection(title: "Tools and history") {
                     link("Instrument Tools", symbol: "wrench.and.screwdriver") { InstrumentToolsView(controller: controller) }
                     link("Practice Journal", symbol: "book.closed") { PracticeJournalView() }
                 }
@@ -30,11 +30,14 @@ struct PracticeToolsView: View {
     ) -> some View {
         NavigationLink(destination: destination) {
             HStack {
-                Image(systemName: symbol).frame(width: 22)
+                Image(systemName: symbol)
+                    .frame(width: 30, height: 30)
+                    .background(TunerTheme.track, in: RoundedRectangle(cornerRadius: 7))
                 Text(title)
                 Spacer()
                 Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
             }
+            .padding(.vertical, 4)
         }
         .buttonStyle(ToolkitButtonStyle())
     }

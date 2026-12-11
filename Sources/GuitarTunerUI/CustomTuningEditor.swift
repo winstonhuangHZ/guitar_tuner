@@ -16,9 +16,11 @@ struct CustomTuningEditor: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(preset == nil ? "New tuning" : "Edit tuning").font(.title2.bold())
+        ToolkitPage(title: preset == nil ? "New tuning" : "Edit tuning") {
             TextField("Tuning name", text: $name)
+                .textFieldStyle(.plain)
+                .padding(12)
+                .tunerInset()
             Text("Choose each open-string note, from the thickest string to the thinnest.")
                 .font(.caption).foregroundStyle(.secondary)
             ForEach(notes.indices, id: \.self) { index in
@@ -32,7 +34,9 @@ struct CustomTuningEditor: View {
                     }.labelsHidden().frame(width: 100)
                     Button(role: .destructive) { notes.remove(at: index) } label: {
                         Image(systemName: "minus.circle")
-                    }.disabled(notes.count <= 1)
+                    }
+                    .accessibilityLabel("Remove string \(notes.count - index)")
+                    .disabled(notes.count <= 1)
                 }
             }
             Button("Add string") { notes.append(notes.last ?? 64) }.disabled(notes.count >= 8)
@@ -44,10 +48,14 @@ struct CustomTuningEditor: View {
                 Button("Save") {
                     controller.saveCustomPreset(id: preset?.id, name: name, midiNumbers: notes)
                     dismiss()
-                }.disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+                .buttonStyle(ToolkitButtonStyle(prominent: true))
+                .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
-        .padding(24)
-        .frame(minWidth: 340)
+        .buttonStyle(ToolkitButtonStyle())
+        #if os(macOS)
+        .frame(minWidth: 360, minHeight: 470)
+        #endif
     }
 }

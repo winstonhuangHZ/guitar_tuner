@@ -4,6 +4,7 @@ import SwiftUI
 struct TuningLibraryView: View {
     @Environment(\.dismiss) private var dismiss
     let controller: TunerController
+    @FocusState private var searchFocused: Bool
     @State private var category = "All"
     @State private var query = ""
     @State private var selected: TuningPreset?
@@ -125,17 +126,18 @@ struct TuningLibraryView: View {
                 content
             }
             #else
-            Picker("Category", selection: $category) {
-                ForEach(categories, id: \.self) { Text($0).tag($0) }
+            ScrollView(.horizontal) {
+                HStack(spacing: 5) { categoryButtons }
             }
-            .pickerStyle(.menu)
+            .scrollIndicators(.hidden)
+            .accessibilityLabel("Tuning categories")
             content
             #endif
         }
         .padding(20)
         .background(TunerTheme.background)
         #if os(macOS)
-        .frame(minWidth: 800, minHeight: 600)
+        .frame(minWidth: 660, minHeight: 510)
         #endif
         .sheet(isPresented: $editorPresented, onDismiss: {
             if let selected {
@@ -154,9 +156,8 @@ struct TuningLibraryView: View {
 
     private var libraryTitle: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Tuning Library").font(.system(.title2, design: .rounded).weight(.semibold))
-            Text("Explore tunings and choose one for your instrument")
-                .font(.caption).foregroundStyle(.secondary)
+            Text("Tuning Library").toolkitPageTitle()
+            Text("Current · \(controller.preset.name)").font(.caption).foregroundStyle(.secondary)
         }
     }
 
@@ -174,12 +175,17 @@ struct TuningLibraryView: View {
 
     private var navigation: some View {
         VStack(alignment: .leading, spacing: 4) {
-            ForEach(categories, id: \.self) { item in
-                Button { category = item } label: {
-                    Text(item).frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .buttonStyle(ToolkitButtonStyle(prominent: category == item))
+            categoryButtons
+        }
+    }
+
+    private var categoryButtons: some View {
+        ForEach(categories, id: \.self) { item in
+            Button { category = item } label: {
+                Text(item).frame(maxWidth: .infinity, alignment: .leading)
             }
+            .buttonStyle(ToolkitButtonStyle(prominent: category == item))
+            .accessibilityAddTraits(category == item ? .isSelected : [])
         }
     }
 
@@ -189,7 +195,25 @@ struct TuningLibraryView: View {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                 TextField("Search tunings, notes, artists or styles", text: $query)
                     .textFieldStyle(.plain)
-            }.padding(12).tunerInset()
+                    .focused($searchFocused)
+                if !query.isEmpty {
+                    Button {
+                        query = ""
+                        searchFocused = true
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                    }
+                    .buttonStyle(ToolkitButtonStyle())
+                    .accessibilityLabel("Clear search")
+                }
+            }
+            .padding(10)
+            .tunerInset(cornerRadius: TunerTheme.controlRadius)
+            .overlay {
+                RoundedRectangle(cornerRadius: TunerTheme.controlRadius)
+                    .strokeBorder(searchFocused ? TunerTheme.accent : TunerTheme.hairline)
+                    .allowsHitTesting(false)
+            }
 
             Text(category).tunerSectionTitle()
 
@@ -270,7 +294,7 @@ struct TuningLibraryView: View {
             }.padding(.top, 10)
         } label: {
             HStack {
-                Text(group.name).font(.system(.body, design: .rounded).weight(.semibold))
+                Text(group.name).font(.body.weight(.semibold))
                 Spacer()
                 Text("\(group.presets.count)").font(.caption).foregroundStyle(.secondary)
             }
@@ -295,10 +319,12 @@ struct TuningLibraryView: View {
     private func row(_ preset: TuningPreset, tag: String) -> some View {
         Button { selected = preset } label: {
             HStack(alignment: .center, spacing: 12) {
-                Image(systemName: "tuningfork").frame(width: 22).foregroundStyle(.secondary)
+                Image(systemName: selected?.id == preset.id ? "checkmark.circle.fill" : "tuningfork")
+                    .frame(width: 22).foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
-                        Text(preset.name).font(.system(.body, design: .rounded).weight(.semibold))
+                        Text(preset.name).font(.body.weight(.semibold))
                         if controller.preset.id == preset.id { Text("Current").font(.caption).foregroundStyle(.secondary) }
                     }
                     Text(preset.isChromatic ? "Chromatic" : preset.strings.map(\.noteName).joined(separator: " · "))
@@ -311,12 +337,10 @@ struct TuningLibraryView: View {
                 }
                 if quick.favoriteTunings.contains(preset.id) { Image(systemName: "star.fill").font(.caption) }
             }
-            .padding(12)
-            .background(selected?.id == preset.id ? TunerTheme.track : TunerTheme.surface,
-                        in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(TunerTheme.hairline))
-            .contentShape(Rectangle())
-        }.buttonStyle(.plain)
+            .padding(.vertical, 8)
+        }
+        .buttonStyle(ToolkitButtonStyle())
+        .accessibilityAddTraits(selected?.id == preset.id ? .isSelected : [])
     }
 
     private func detail(_ preset: TuningPreset) -> some View {

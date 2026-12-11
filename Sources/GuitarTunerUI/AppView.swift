@@ -57,32 +57,6 @@ public struct AppView: View {
         MacWorkspaceView(controller: controller, initialMode: mode)
         #else
         VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                Picker("Mode", selection: $mode) {
-                    ForEach(Mode.allCases) { mode in
-                        Label(mode.title, systemImage: mode.symbol).tag(mode)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-
-                Button {
-                    showsSettings = true
-                } label: {
-                    Image(systemName: "gearshape")
-                        .font(.system(size: 15, weight: .medium))
-                        .frame(width: 44, height: 44)
-                        .background(TunerTheme.surface, in: Circle())
-                        .overlay(Circle().strokeBorder(TunerTheme.hairline, lineWidth: 1))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Settings")
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 12)
-            .padding(.bottom, 4)
-            .background(TunerTheme.canvas)
-
             switch mode {
             case .tuner:
                 TunerView(controller: controller)
@@ -96,6 +70,36 @@ public struct AppView: View {
                 PracticeToolsView(controller: controller)
             }
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            ScrollView(.horizontal) {
+                HStack(spacing: 5) {
+                    ForEach(Mode.allCases) { item in
+                        Button { mode = item } label: {
+                            VStack(spacing: 4) {
+                                Image(systemName: item.symbol)
+                                Text(item.title).font(.caption2)
+                            }
+                            .padding(.vertical, 5)
+                            .fixedSize(horizontal: true, vertical: false)
+                        }
+                        .buttonStyle(ToolkitButtonStyle(prominent: mode == item))
+                        .accessibilityAddTraits(mode == item ? .isSelected : [])
+                    }
+                    Button { showsSettings = true } label: {
+                        Image(systemName: "gearshape")
+                    }
+                    .buttonStyle(ToolkitButtonStyle())
+                    .accessibilityLabel("Settings")
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+            }
+            .scrollIndicators(.hidden)
+            .background(TunerTheme.surface)
+            .overlay(alignment: .top) { Rectangle().fill(TunerTheme.hairline).frame(height: 1) }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Workspace")
+        }
         .tint(TunerTheme.accent)
         .sheet(isPresented: $showsSettings) {
             SettingsView(controller: controller)
@@ -105,7 +109,7 @@ public struct AppView: View {
 
     private var guide: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Set up your tuner").font(.system(.title2, design: .rounded).weight(.semibold))
+            Text("Set up your tuner").toolkitPageTitle()
             Picker("Tuning", selection: $controller.preset) {
                 ForEach(TuningPreset.all + controller.customPresets) { preset in
                     Text("\(preset.instrument) · \(preset.name)").tag(preset)

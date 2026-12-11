@@ -41,12 +41,14 @@ struct ProgressionBuilderView: View {
                 }
                 Button("Add chord") { draft.chords.append(.init()) }.disabled(draft.chords.count >= 24)
             }
-            ToolkitSection(title: "Transfer") {
-                TextEditor(text: $transfer).frame(minHeight: 52).accessibilityLabel("Progression JSON")
-                HStack {
-                    Button("Show JSON") { export() }
-                    Button("Import JSON") { loadImport() }
-                    ShareLink(item: textDescription) { Text("Share chord text") }
+            ToolkitSection {
+                DisclosureGroup("Import, export and share") {
+                    TextEditor(text: $transfer).frame(minHeight: 70).accessibilityLabel("Progression JSON")
+                    HStack {
+                        Button("Show JSON") { export() }
+                        Button("Import JSON") { loadImport() }
+                        ShareLink(item: textDescription) { Text("Share chord text") }
+                    }
                 }
             }
             if let error { Text(error).foregroundStyle(.secondary) }
@@ -63,6 +65,7 @@ struct ProgressionBuilderView: View {
             }
         }
         .buttonStyle(ToolkitButtonStyle())
+        .toggleStyle(ToolkitToggleStyle())
         #if os(macOS)
         .frame(minWidth: 560, minHeight: 620)
         #endif

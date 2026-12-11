@@ -20,53 +20,45 @@ public struct SettingsView: View {
     public var body: some View {
         ZStack {
             TunerTheme.background
-            #if os(macOS)
-            VStack(alignment: .leading, spacing: 16) {
-                header
-                Picker("Settings section", selection: $settingsSection) {
-                    Text("Input").tag(0)
-                    Text("Tuning").tag(1)
-                    Text("History").tag(2)
-                    Text("About").tag(3)
-                }.pickerStyle(.segmented).labelsHidden()
-                Group {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    header
+                    ToolkitChoiceGroup(title: "Settings section", selection: $settingsSection, values: [0, 1, 2, 3]) {
+                        Text(["Input", "Tuning", "History", "About"][$0])
+                    }
                     switch settingsSection {
                     case 0: inputCard
-                    case 1: HStack(alignment: .top, spacing: 16) { capoCard.frame(maxWidth: .infinity); tuningCard.frame(maxWidth: .infinity) }
+                    case 1:
+                        ViewThatFits(in: .horizontal) {
+                            HStack(alignment: .top, spacing: 16) {
+                                capoCard.frame(minWidth: 260, maxWidth: .infinity)
+                                tuningCard.frame(minWidth: 260, maxWidth: .infinity)
+                            }
+                            VStack(spacing: 16) { capoCard; tuningCard }
+                        }
                     case 2: historyCard
                     default: aboutCard
                     }
-                }.frame(maxHeight: .infinity, alignment: .top)
-            }.padding(20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            #else
-            ScrollView {
-                VStack(spacing: 16) {
-                    header
-                    inputCard
-                    capoCard
-                    tuningCard
-                    historyCard
-                    aboutCard
                 }
-                .padding(20)
-                .frame(maxWidth: 620)
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: 700, alignment: .leading)
+                .padding(TunerTheme.pageInset)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
             }
-            #endif
         }
+        .toggleStyle(ToolkitToggleStyle())
         .sheet(isPresented: $showsProfiles) { InstrumentProfilesView(controller: controller) }
         #if os(macOS)
-        .frame(minWidth: 720, minHeight: 520)
+        .frame(minWidth: 570, minHeight: 470)
         #endif
     }
 
     private var header: some View {
         HStack {
             Text("Settings")
-                .font(.system(.title2, design: .rounded).weight(.semibold))
+                .toolkitPageTitle()
             Spacer()
             Button("Done") { dismiss() }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(ToolkitButtonStyle(prominent: true))
                 .controlSize(.small)
         }
     }
@@ -77,7 +69,7 @@ public struct SettingsView: View {
                 Text("Input").tunerSectionTitle()
                 Spacer()
                 Button("Rescan") { controller.refreshInputDevices() }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(ToolkitButtonStyle())
                     .controlSize(.small)
             }
 
@@ -106,6 +98,7 @@ public struct SettingsView: View {
             HStack {
                 Text("Noise rejection")
                 Slider(value: $controller.noiseRejection, in: 2...8, step: 0.5)
+                    .accessibilityLabel("Noise rejection")
                 Text(controller.noiseRejection, format: .number.precision(.fractionLength(1)))
                     .monospacedDigit()
             }
@@ -128,20 +121,22 @@ public struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
             HStack(spacing: 10) {
-                Button("−") { controller.capoFret = max(controller.capoFret - 1, 0) }
-                    .buttonStyle(.bordered)
-                Stepper("", value: Binding(
-                    get: { controller.capoFret },
-                    set: { controller.capoFret = $0 }
-                ), in: 0...TuningPreset.maximumCapoFret)
-                .labelsHidden()
-                Button("+") { controller.capoFret = min(controller.capoFret + 1, TuningPreset.maximumCapoFret) }
-                    .buttonStyle(.bordered)
+                Button {
+                    controller.capoFret -= 1
+                } label: { Image(systemName: "minus") }
+                    .accessibilityLabel("Lower capo fret")
+                    .disabled(controller.capoFret == 0)
+                Button {
+                    controller.capoFret += 1
+                } label: { Image(systemName: "plus") }
+                    .accessibilityLabel("Raise capo fret")
+                    .disabled(controller.capoFret >= TuningPreset.maximumCapoFret)
                 Spacer()
                 Button("Clear") { controller.capoFret = 0 }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(ToolkitButtonStyle())
                     .controlSize(.small)
             }
+            .buttonStyle(ToolkitButtonStyle())
             if controller.capoFret > 0 {
                 Text(capoExplanation)
                     .font(.caption)
@@ -178,6 +173,7 @@ public struct SettingsView: View {
                     step: 1
                 )
                 .tint(TunerTheme.accent)
+                .accessibilityLabel("Reference pitch")
             }
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
@@ -196,6 +192,7 @@ public struct SettingsView: View {
                     step: 1
                 )
                 .tint(TunerTheme.inTune)
+                .accessibilityLabel("In-tune window")
             }
         }
         .tunerCard()
@@ -211,7 +208,6 @@ public struct SettingsView: View {
                     set: { controller.setHistoryRecording($0) }
                 )
             )
-            .toggleStyle(.switch)
 
             Text("\(controller.tuningHistorySummary.sampleCount) samples recorded on this device.")
                 .font(.caption)
@@ -219,7 +215,7 @@ public struct SettingsView: View {
 
             HStack {
                 Button("Clear history") { controller.clearTuningHistory() }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(ToolkitButtonStyle())
                     .controlSize(.small)
                 Spacer()
             }
@@ -236,10 +232,9 @@ public struct SettingsView: View {
             Toggle("Keep screen awake while tuning", isOn: $keepsScreenAwake)
             #endif
             Toggle("Left-handed diagrams", isOn: $leftHanded)
-            Picker("Appearance", selection: $appearance) {
-                Text("System").tag("system")
-                Text("Light").tag("light")
-                Text("Dark").tag("dark")
+            Text("Appearance").tunerSectionTitle()
+            ToolkitChoiceGroup(title: "Appearance", selection: $appearance, values: ["system", "light", "dark"]) {
+                Text($0.capitalized)
             }
             Text("About").tunerSectionTitle()
             Text("Audio is analysed on device, never recorded and never uploaded. Settings and tuning history stay in this app's local storage.")
@@ -253,7 +248,6 @@ public struct SettingsView: View {
         }
         .font(.caption)
         .foregroundStyle(.secondary)
-        .fixedSize(horizontal: false, vertical: true)
         .tunerCard()
     }
 }

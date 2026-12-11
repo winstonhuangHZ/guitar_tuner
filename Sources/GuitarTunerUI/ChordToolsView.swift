@@ -7,11 +7,7 @@ struct ChordToolsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Picker("Chord tool", selection: $reverse) {
-                Text("Practice").tag(false)
-                Text("Find chord").tag(true)
-            }
-            .pickerStyle(.segmented)
+            ToolkitChoiceGroup(title: "Chord tool", selection: $reverse, values: [false, true]) { Text($0 ? "Find chord" : "Practice") }
             .frame(maxWidth: 360)
             .padding(.horizontal, 20)
             .padding(.vertical, 8)

@@ -53,10 +53,7 @@ struct FretboardView: View {
                             HStack {
                                 Text("\(root.sharpName) \(scale.rawValue)").font(.headline)
                                 Spacer()
-                                Picker("Labels", selection: $showDegrees) {
-                                    Text("Notes").tag(false)
-                                    Text("Degrees").tag(true)
-                                }.pickerStyle(.segmented).frame(maxWidth: 180)
+                                ToolkitChoiceGroup(title: "Labels", selection: $showDegrees, values: [false, true]) { Text($0 ? "Degrees" : "Notes") }
                             }
                             Text(scale.intervals.compactMap { NoteName(rawValue: (root.rawValue + $0) % 12)?.sharpName }.joined(separator: " · "))
                                 .font(.subheadline).foregroundStyle(.secondary)
@@ -64,11 +61,7 @@ struct FretboardView: View {
                                 Text("Frets are relative to the capo; notes show sounding pitch.")
                                     .font(.caption).foregroundStyle(.secondary)
                             }
-                            Picker("Fret range", selection: $upperFrets) {
-                                Text("0–12").tag(false)
-                                Text("13–24").tag(true)
-                            }
-                            .pickerStyle(.segmented)
+                            ToolkitChoiceGroup(title: "Fret range", selection: $upperFrets, values: [false, true]) { Text($0 ? "13–24" : "0–12") }
                             .frame(maxWidth: 200)
                             Text("Each range is scaled to fit; fret spacing remains proportional.")
                                 .font(.caption).foregroundStyle(.secondary)
@@ -107,7 +100,7 @@ struct FretboardView: View {
                 Picker("Root", selection: $root) { ForEach(NoteName.allCases, id: \.self) { Text($0.sharpName).tag($0) } }.frame(maxWidth: 150)
                 Picker("Scale", selection: $scale) { ForEach(GuitarScale.allCases) { Text($0.rawValue).tag($0) } }.frame(maxWidth: 280)
                 Spacer()
-                Picker("Labels", selection: $showDegrees) { Text("Notes").tag(false); Text("Degrees").tag(true) }.pickerStyle(.segmented).labelsHidden().frame(width: 150)
+                ToolkitChoiceGroup(title: "Labels", selection: $showDegrees, values: [false, true]) { Text($0 ? "Degrees" : "Notes") }
             }
             if strings.isEmpty {
                 Text("Choose a tuning with strings on the Tuner page to see the fretboard.").foregroundStyle(.secondary)
@@ -118,7 +111,7 @@ struct FretboardView: View {
                         Text(scale.intervals.compactMap { NoteName(rawValue: (root.rawValue + $0) % 12)?.sharpName }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Picker("Fret range", selection: $upperFrets) { Text("0–12").tag(false); Text("13–24").tag(true) }.pickerStyle(.segmented).labelsHidden().frame(width: 150)
+                    ToolkitChoiceGroup(title: "Fret range", selection: $upperFrets, values: [false, true]) { Text($0 ? "13–24" : "0–12") }
                 }
                 ScrollView(.horizontal) { board }.frame(maxWidth: .infinity, alignment: .center)
                 HStack {

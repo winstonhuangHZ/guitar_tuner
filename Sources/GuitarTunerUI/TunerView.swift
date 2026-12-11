@@ -88,7 +88,11 @@ public struct TunerView: View {
                 spectrumCard
                 historyCard
                 footer
-            }.padding(20).frame(minWidth: 520)
+            }
+            .padding(TunerTheme.pageInset)
+            #if os(macOS)
+            .frame(minWidth: 520)
+            #endif
         }
         .task(id: wantsCapture) {
             if wantsCapture { await controller.requestCapture(for: captureOwner, workload: .spectrum) }
@@ -119,7 +123,7 @@ public struct TunerView: View {
         }
         #endif
         #if os(macOS)
-        .frame(minWidth: 740, minHeight: 680)
+        .frame(minWidth: 640, minHeight: 560)
         #endif
     }
 
@@ -129,19 +133,31 @@ public struct TunerView: View {
 
     #if os(macOS)
     private var macLayout: some View {
-        VStack(spacing: 14) {
-            HStack {
-                header
-                Button("Signal details") { showsSignalDetails = true }.buttonStyle(.bordered)
+        ScrollView {
+            VStack(spacing: 16) {
+                HStack {
+                    header
+                    Button("Signal details", systemImage: "waveform.path") { showsSignalDetails = true }
+                        .buttonStyle(ToolkitButtonStyle())
+                }
+                if let message = statusMessage { statusBanner(message) }
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: 18) {
+                        MacLiveTunerPanel(controller: controller, wantsCapture: $wantsCapture, owner: captureOwner)
+                            .frame(minWidth: 380, maxWidth: .infinity)
+                        TunerControlsView(controller: controller).tunerCard()
+                            .frame(minWidth: 250, idealWidth: 290, maxWidth: 330)
+                    }
+                    VStack(spacing: 16) {
+                        MacLiveTunerPanel(controller: controller, wantsCapture: $wantsCapture, owner: captureOwner)
+                        TunerControlsView(controller: controller).tunerCard()
+                    }
+                }
             }
-            if let message = statusMessage { statusBanner(message) }
-            HStack(alignment: .top, spacing: 18) {
-                MacLiveTunerPanel(controller: controller, wantsCapture: $wantsCapture, owner: captureOwner)
-                    .frame(maxWidth: .infinity)
-                TunerControlsView(controller: controller).tunerCard().frame(maxWidth: .infinity)
-            }
-            .frame(maxHeight: .infinity, alignment: .top)
-        }.padding(20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(TunerTheme.pageInset)
+            .frame(maxWidth: 1120)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+        }
     }
     #endif
 
@@ -151,7 +167,7 @@ public struct TunerView: View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Tuner")
-                    .font(.system(.title2, design: .rounded).weight(.semibold))
+                    .toolkitPageTitle()
                 HStack(spacing: 6) {
                     Text("\(controller.inputMode.displayName) mode")
                     if controller.capoFret > 0 {
@@ -295,13 +311,13 @@ public struct TunerView: View {
                         Button("Open microphone settings") {
                             openMicrophoneSettings()
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(ToolkitButtonStyle())
                         .controlSize(.small)
                     }
                     Button("Try again") {
                         Task { await controller.requestCapture(for: captureOwner, workload: .spectrum) }
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(ToolkitButtonStyle(prominent: true))
                     .controlSize(.small)
                 }
             }
