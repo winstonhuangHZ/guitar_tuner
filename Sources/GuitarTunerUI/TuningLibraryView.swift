@@ -31,6 +31,16 @@ struct TuningLibraryView: View {
         Group(name: name, presets: presets)
     }
 
+    private var guitarGroups: [Group] {
+        [
+            group("Standard", [.standardGuitar, .halfStepDown, .dStandard, .cStandard]),
+            group("Drop", [.dropD, .doubleDropD, .dropCSharp, .dropC, .dropB, .dropA]),
+            group("Open", [.openD, .openE, .openG, .openGFiveString, .openA, .openC, .openDMinor, .openGMinor]),
+            group("Modal / Experimental", [.dadgad, .modalG, .daddad, .allFourths, .ostrich, .nashville, .nickDrake, .newStandard]),
+            group("Extended range / Baritone", [.sevenStringStandard, .sevenStringDropA, .eightStringStandard, .baritoneB])
+        ]
+    }
+
     private func groups(for category: String) -> [Group] {
         let builtIn = TuningPreset.all
         switch category {
@@ -39,11 +49,7 @@ struct TuningLibraryView: View {
         case "Custom": return [group("Custom", controller.customPresets)]
         case "Instrument":
             return [
-                group("Guitar · Standard", [.standardGuitar, .halfStepDown, .dStandard, .cStandard]),
-                group("Guitar · Drop", [.dropD, .doubleDropD, .dropCSharp, .dropC, .dropB, .dropA]),
-                group("Guitar · Open", [.openD, .openE, .openG, .openGFiveString, .openA, .openC, .openDMinor, .openGMinor]),
-                group("Guitar · Modal / Experimental", [.dadgad, .modalG, .daddad, .allFourths, .ostrich, .nashville, .nickDrake, .newStandard]),
-                group("Guitar · Extended range / Baritone", [.sevenStringStandard, .sevenStringDropA, .eightStringStandard, .baritoneB]),
+                group("Guitar", guitarGroups.flatMap(\.presets)),
                 group("Bass", builtIn.filter { $0.instrument == "Bass" }),
                 group("Ukulele", builtIn.filter { $0.instrument == "Ukulele" }),
                 group("Mandolin / Banjo / Lap Steel / Tenor Guitar", builtIn.filter { $0.instrument == "Other" }),
@@ -87,7 +93,7 @@ struct TuningLibraryView: View {
         if text.isEmpty { return groups(for: category).filter { !$0.presets.isEmpty } }
 
         let indexGroups = ["Instrument", "Artist", "Musical structure", "Genre / use case"]
-            .flatMap { groups(for: $0) }
+            .flatMap { groups(for: $0) } + guitarGroups
         let matches = all.filter { preset in
             let labels = indexGroups.filter { group in
                 group.presets.contains { $0.id == preset.id }
@@ -175,31 +181,7 @@ struct TuningLibraryView: View {
                     }
                     ForEach(filteredGroups) { group in
                         if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            DisclosureGroup(isExpanded: Binding(
-                                get: { expandedGroups.contains(category + "|" + group.name) },
-                                set: { expanded in
-                                    let key = category + "|" + group.name
-                                    if expanded { expandedGroups.insert(key) }
-                                    else { expandedGroups.remove(key) }
-                                }
-                            )) {
-                                VStack(spacing: 8) {
-                                    ForEach(group.presets) { preset in
-                                        row(preset, tag: tag(for: preset, group: group.name))
-                                    }
-                                }.padding(.top, 10)
-                            } label: {
-                                HStack {
-                                    Text(group.name).font(.system(.body, design: .rounded).weight(.bold))
-                                    Spacer()
-                                    Text("\(group.presets.count)").font(.caption).foregroundStyle(.secondary)
-                                }
-                                .contentShape(Rectangle())
-                            }
-                            .tint(TunerTheme.accent)
-                            .padding(14)
-                            .background(TunerTheme.surface, in: RoundedRectangle(cornerRadius: 12))
-                            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(TunerTheme.hairline))
+                            categoryGroup(group)
                         } else {
                             VStack(alignment: .leading, spacing: 8) {
                                 Text(group.name).tunerSectionTitle()
@@ -213,6 +195,65 @@ struct TuningLibraryView: View {
             }
             if let selected { detail(selected) }
         }
+    }
+
+    private func categoryGroup(_ group: Group) -> some View {
+        let key = category + "|" + group.name
+        return DisclosureGroup(isExpanded: Binding(
+            get: { expandedGroups.contains(key) },
+            set: { expanded in
+                if expanded { expandedGroups.insert(key) }
+                else { expandedGroups.remove(key) }
+            }
+        )) {
+            VStack(spacing: 8) {
+                if category == "Instrument" && group.name == "Guitar" {
+                    ForEach(guitarGroups) { subgroup in
+                        nestedGuitarGroup(subgroup)
+                    }
+                } else {
+                    ForEach(group.presets) { preset in
+                        row(preset, tag: tag(for: preset, group: group.name))
+                    }
+                }
+            }.padding(.top, 10)
+        } label: {
+            HStack {
+                Text(group.name).font(.system(.body, design: .rounded).weight(.bold))
+                Spacer()
+                Text("\(group.presets.count)").font(.caption).foregroundStyle(.secondary)
+            }
+            .contentShape(Rectangle())
+        }
+        .tint(TunerTheme.accent)
+        .padding(14)
+        .background(TunerTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(TunerTheme.hairline))
+    }
+
+    private func nestedGuitarGroup(_ group: Group) -> some View {
+        let key = "Instrument|Guitar|" + group.name
+        return DisclosureGroup(isExpanded: Binding(
+            get: { expandedGroups.contains(key) },
+            set: { expanded in
+                if expanded { expandedGroups.insert(key) }
+                else { expandedGroups.remove(key) }
+            }
+        )) {
+            VStack(spacing: 8) {
+                ForEach(group.presets) { preset in row(preset, tag: group.name) }
+            }.padding(.top, 10)
+        } label: {
+            HStack {
+                Text(group.name).font(.system(.body, design: .rounded).weight(.semibold))
+                Spacer()
+                Text("\(group.presets.count)").font(.caption).foregroundStyle(.secondary)
+            }
+            .contentShape(Rectangle())
+        }
+        .tint(TunerTheme.accent)
+        .padding(12)
+        .background(TunerTheme.subtleFill, in: RoundedRectangle(cornerRadius: 12))
     }
 
     private func tag(for preset: TuningPreset, group: String) -> String {

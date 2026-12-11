@@ -495,7 +495,7 @@ struct PracticeJournalView: View {
                         }
                         let missed = Dictionary(grouping: sessions.flatMap(\.review), by: \.explanation)
                         if !missed.isEmpty {
-                            Text("Most missed").tunerSectionTitle()
+                            Text("Frequently reviewed or skipped").tunerSectionTitle()
                             ForEach(Array(missed.keys.sorted {
                                 let left = missed[$0]?.count ?? 0
                                 let right = missed[$1]?.count ?? 0
