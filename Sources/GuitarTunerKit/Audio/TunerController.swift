@@ -751,12 +751,24 @@ public final class TunerController {
     #if os(iOS)
     private func activateAudioSession() throws {
         let session = AVAudioSession.sharedInstance()
-        // `.measurement` disables AGC and most input DSP, which is exactly what a
-        // tuner wants: an honest, unprocessed signal.
-        try session.setCategory(.record, mode: .measurement, options: [])
+        // The app records the instrument while also playing reference tones and a
+        // metronome. `.record` silences virtually all output, so it cannot be used here.
+        // `.measurement` disables AGC and most input DSP while remaining compatible with
+        // simultaneous playback.
+        try session.setCategory(.playAndRecord, mode: .measurement, options: [])
         try session.setPreferredSampleRate(48_000)
         try session.setPreferredIOBufferDuration(0.005)
         try session.setActive(true, options: [])
+
+        // On some iPhones `playAndRecord` initially routes playback to the receiver.
+        // Only correct that route; headphones, Bluetooth and other external outputs stay
+        // untouched so users can listen without monitoring the microphone over a speaker.
+        let isUsingReceiver = session.currentRoute.outputs.contains {
+            $0.portType == .builtInReceiver
+        }
+        if isUsingReceiver {
+            try session.overrideOutputAudioPort(.speaker)
+        }
     }
 
     private func deactivateAudioSession() {

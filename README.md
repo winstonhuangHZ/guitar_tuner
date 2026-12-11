@@ -351,7 +351,7 @@ GUITAR_TUNER_TRACE=/tmp/tuner.log open -a "build/Guitar Toolkit.app"
 
 ## 已知限制
 
-- 只在 macOS 上编译与运行验证过。iOS 目标本机没有 Xcode 与 iOS SDK，无法编译，也无法在真机验证麦克风链路——`Platforms/iOS` 下的代码用的是标准 API（`AVAudioSession(.record, .measurement)`、`AVAudioApplication.requestRecordPermission`），但请以真机结果为准。
+- 只在 macOS 上编译与运行验证过。iOS 目标本机没有 Xcode 与 iOS SDK，无法编译，也无法在真机验证麦克风链路——`Platforms/iOS` 下的代码用的是标准 API（`AVAudioSession(.playAndRecord, .measurement)`、`AVAudioApplication.requestRecordPermission`），但请以真机结果为准。
 - 单音识别：同时拨多根弦（和弦）时不适用，需要 FFT/多基频估计。
 - 没有录音、没有联网，音频只在内存里分析。
 - 界面固定浅色，不跟随系统深色外观。
