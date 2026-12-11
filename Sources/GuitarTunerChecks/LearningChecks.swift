@@ -11,7 +11,7 @@ func runLearningChecks(_ runner: CheckRunner) {
         runner.equal(first, repeatRun, "\(mode) is deterministic")
         runner.equal(first.count, 10, "\(mode) generates a full session")
         for question in first {
-            if !mode.usesMicrophone {
+            if !mode.usesMicrophone && mode != .build {
                 runner.expect(question.choices.indices.contains(question.correct), "answer index is playable")
                 runner.equal(Set(question.choices).count, question.choices.count, "choice names are distinct")
             }
@@ -44,6 +44,31 @@ func runLearningChecks(_ runner: CheckRunner) {
     runner.equal(Array(switching.prefix(3)), [switching[0], switching[1], switching[0]], "switching alternates")
     runner.expect(LearningQuestions.make(mode: .shape, difficulty: .beginner, count: 10,
                                          tuning: .chromatic, seed: 4).isEmpty, "no unplayable chromatic shapes")
+
+    let c = ChordChoice(root: .c, quality: .major)
+    let single = LearningQuestions.make(mode: .play, difficulty: .beginner, count: 3,
+                                       tuning: .standardGuitar, capo: 2, chordRange: [c], seed: 7)
+    runner.equal(single.map(\.explanation), ["D", "D", "D"], "single target and capo sounding name")
+    let build = LearningQuestions.make(mode: .build, difficulty: .beginner, count: 1,
+                                      tuning: .standardGuitar, capo: 2, chordRange: [c], seed: 7)
+    runner.equal(build.first?.requiredPitchClasses, Set([2, 6, 9]), "Build the Chord requires all sounding notes")
+    let memory = LearningQuestions.make(mode: .memory, difficulty: .beginner, count: 8,
+                                       tuning: .standardGuitar, seed: 7)
+    runner.equal(Set(memory.map(\.explanation)).count, 8, "memory draws every open chord before repeating")
+    runner.expect(memory.allSatisfy { $0.shapes[$0.correct] == $0.diagram },
+                  "memory options contain the actual previewed shape")
+
+    let taps = LearningQuestions.make(mode: .rhythm, difficulty: .beginner, count: 1,
+                                      tuning: .standardGuitar, tapRhythm: true, seed: 7)
+    if let item = taps.first, let offsets = item.tapOffsets {
+        runner.equal(item.audio.indices.filter { !item.audio[$0].isEmpty }, offsets, "audible events match tap targets")
+        let times = offsets.map { 5 + Double($0) * item.beatSeconds }
+        runner.expect(RhythmTaps.matches(times, offsets: offsets, beatSeconds: item.beatSeconds), "matching taps pass")
+        runner.expect(!RhythmTaps.matches(times.map { $0 * 2 }, offsets: offsets, beatSeconds: item.beatSeconds),
+                      "incorrect timing fails")
+    } else {
+        runner.expect(false, "tap practice generates a playable rhythm")
+    }
 
     runner.group("Instrument tools")
     runner.near(InstrumentCalculations.intonationCents(open: 110, fretted: 220) ?? .nan, 0, accuracy: 1e-9, "pure octave")

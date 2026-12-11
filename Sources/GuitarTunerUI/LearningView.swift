@@ -27,6 +27,13 @@ struct LearningView: View {
     @State private var seconds = 0.0
     @State private var activeSince: ContinuousClock.Instant?
     @State private var memoryVisible = false
+    @State private var buildNotes: Set<Int> = []
+    @State private var tapRhythm = false
+    @State private var tapTimes: [Double] = []
+    @State private var canTapRhythm = false
+    @State private var waitingForSilence = false
+    @State private var pitchTolerance = 25
+    @State private var selectedChords: Set<ChordChoice> = []
     @State private var error: String?
     @State private var captureOwner = UUID()
     @State private var showShape = false
@@ -129,12 +136,35 @@ struct LearningView: View {
             Picker("Difficulty", selection: $difficulty) {
                 ForEach(LearningDifficulty.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
             }.pickerStyle(.segmented).labelsHidden()
-            if selection.usesChordInput || [.name, .shape, .memory].contains(selection) {
-                Picker("Chord range", selection: $chordScope) {
-                    Text("Difficulty range").tag(0)
+            if [.name, .shape, .memory, .build].contains(selection) {
+                Picker("What to practise", selection: $chordScope) {
+                    Text("Chords for this level").tag(0)
                     Text("C, G, D and Em").tag(1)
                     Text("Favorites").tag(2)
                 }
+            }
+            if selection.usesChordInput {
+                DisclosureGroup("Choose chords") {
+                    ForEach(ChordLibrary.guitar) { shape in
+                        let choice = ChordChoice(root: shape.root, quality: shape.quality)
+                        Toggle(shape.name, isOn: Binding(
+                            get: { selectedChords.contains(choice) },
+                            set: { enabled in
+                                if enabled { selectedChords.insert(choice) } else { selectedChords.remove(choice) }
+                            }
+                        ))
+                    }
+                }
+                Text(selectedChords.isEmpty ? "Use suggested shapes" :
+                     "\(selectedChords.count) selected").foregroundStyle(.secondary)
+            }
+            if selection == .rhythm { Toggle("Listen and tap back", isOn: $tapRhythm) }
+            if selection == .pitchMatch {
+                Picker("Pitch tolerance", selection: $pitchTolerance) {
+                    ForEach([10, 15, 25, 50], id: \.self) { Text("\($0)¢").tag($0) }
+                }
+                Text("Targets use the first six positions of \(controller.preset.name), relative to capo.")
+                    .foregroundStyle(.secondary)
             }
             Text("Questions").tunerSectionTitle()
             Picker("Questions", selection: $count) {
@@ -145,6 +175,7 @@ struct LearningView: View {
                     Text("Ascending").tag(0)
                     Text("Descending").tag(1)
                     Text("Harmonic").tag(2)
+                    Text("Mixed").tag(3)
                 }
             }
             if selection == .switching {
@@ -207,6 +238,13 @@ struct LearningView: View {
                     ChordDiagramView(voicing: diagram, revealsName: false)
                         .frame(height: 180).frame(maxWidth: .infinity).tunerInset()
                 }
+                if memoryVisible {
+                    Button("Ready") { memoryVisible = false }
+                        .buttonStyle(ToolkitButtonStyle(prominent: true))
+                }
+                if selection == .switching, questions.indices.contains(index + 1) {
+                    Text("Next · \(questions[index + 1].explanation)").foregroundStyle(.secondary)
+                }
                 if !item.audio.isEmpty {
                     HStack {
                         Button("Play / replay", systemImage: "speaker.wave.2") { play(item) }
@@ -222,7 +260,41 @@ struct LearningView: View {
                         Button("Retry microphone access") { Task { await controller.requestCapture(for: captureOwner, workload: selection.usesChordInput ? .chord : .pitch) } }
                     }
                 }
-                if !memoryVisible {
+                if let offsets = item.tapOffsets {
+                    Text("\(tapTimes.count) / \(offsets.count) taps")
+                    Button("Tap") {
+                        tapTimes.append(ProcessInfo.processInfo.systemUptime)
+                        if tapTimes.count == offsets.count {
+                            submit(RhythmTaps.matches(tapTimes, offsets: offsets,
+                                                     beatSeconds: item.beatSeconds) ? 0 : -1, for: item)
+                        }
+                    }
+                    .disabled(!canTapRhythm || answer != nil)
+                    Button("Clear taps") { tapTimes = [] }.disabled(answer != nil || tapTimes.isEmpty)
+                } else if let required = item.requiredPitchClasses {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 60))]) {
+                        ForEach(0..<12) { note in
+                            Button {
+                                if buildNotes.contains(note) { buildNotes.remove(note) }
+                                else { buildNotes.insert(note) }
+                            } label: {
+                                Text((buildNotes.contains(note) ? "✓ " : "") + noteName(note))
+                                    .frame(minHeight: 44)
+                            }
+                            .accessibilityAddTraits(buildNotes.contains(note) ? .isSelected : [])
+                            .disabled(answer != nil)
+                        }
+                    }
+                    if answer == nil {
+                        Button("Check notes") { submit(buildNotes == required ? 0 : -1, for: item) }
+                            .disabled(buildNotes.isEmpty)
+                    } else {
+                        let missing = required.subtracting(buildNotes).sorted().map(noteName)
+                        let extra = buildNotes.subtracting(required).sorted().map(noteName)
+                        if !missing.isEmpty { Text("Missing · " + missing.joined(separator: ", ")) }
+                        if !extra.isEmpty { Text("Extra · " + extra.joined(separator: ", ")) }
+                    }
+                } else if !memoryVisible {
                     if item.shapes.isEmpty {
                         ForEach(item.choices.indices, id: \.self) { option in
                             Button { submit(option, for: item) } label: {
@@ -268,11 +340,10 @@ struct LearningView: View {
                 await controller.requestCapture(for: captureOwner, workload: selection.usesChordInput ? .chord : .pitch)
             }
         }
-        .task(id: run) {
-            guard memoryVisible, activeSince != nil else { return }
-            try? await Task.sleep(for: .seconds(3))
-            if !Task.isCancelled { memoryVisible = false }
-        }
+    }
+
+    private func noteName(_ pitchClass: Int) -> String {
+        Note(midiNumber: 60 + pitchClass).name.sharpName
     }
 
     private var elapsed: Double {
@@ -295,22 +366,27 @@ struct LearningView: View {
         let count = count
         let cents = cents
         let intervalStyle = intervalStyle
+        let tapRhythm = tapRhythm
         let range: [ChordChoice]?
-        switch chordScope {
-        case 1:
-            range = [.init(root: .c, quality: .major), .init(root: .g, quality: .major),
-                     .init(root: .d, quality: .major), .init(root: .e, quality: .minor)]
-        case 2:
-            range = QuickSelections.shared.favoriteChords.map {
-                ChordChoice(root: InstrumentCalculations.transpose($0.root, by: -capo), quality: $0.quality)
+        if mode.usesChordInput {
+            range = selectedChords.isEmpty ? nil : selectedChords.sorted { $0.id < $1.id }
+        } else {
+            switch chordScope {
+            case 1:
+                range = [.init(root: .c, quality: .major), .init(root: .g, quality: .major),
+                         .init(root: .d, quality: .major), .init(root: .e, quality: .minor)]
+            case 2:
+                range = QuickSelections.shared.favoriteChords.map {
+                    ChordChoice(root: InstrumentCalculations.transpose($0.root, by: -capo), quality: $0.quality)
+                }
+            default:
+                range = nil
             }
-        default:
-            range = nil
         }
         let task = Task.detached(priority: .userInitiated) {
             LearningQuestions.make(mode: mode, difficulty: difficulty, count: count, tuning: tuning,
                                    capo: capo, cents: cents > 0 ? cents : nil, intervalStyle: intervalStyle,
-                                   chordRange: range, seed: UInt64.random(in: .min ... .max))
+                                   chordRange: range, tapRhythm: tapRhythm, seed: UInt64.random(in: .min ... .max))
         }
         let items = await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
         guard !Task.isCancelled else { return }
@@ -340,7 +416,7 @@ struct LearningView: View {
             let reading = controller.reading
             if let frequency = reading.rawFrequency, reading.rms >= reading.gate, !reading.isHeld {
                 let expected = NoteMath.frequency(midiNumber: target, referencePitch: controller.referencePitch)
-                outcome = abs(1200 * log2(frequency / expected)) <= 25 ? "Correct" : "Different pitch"
+                outcome = abs(1200 * log2(frequency / expected)) <= Double(pitchTolerance) ? "Correct" : "Different pitch"
             } else {
                 outcome = reading.rms >= reading.gate && reading.rms > 0 ? "Uncertain" : "No signal"
             }
@@ -362,6 +438,13 @@ struct LearningView: View {
                 outcome = "Different chord"
             } else { outcome = "Uncertain" }
         }
+        if waitingForSilence {
+            guard outcome == "No signal" else {
+                feedback = "Mute the strings, then play again"
+                return
+            }
+            waitingForSilence = false
+        }
         feedback = outcome
         if outcome == "No signal" && !hadNoSignal {
             noSignal += 1
@@ -380,7 +463,8 @@ struct LearningView: View {
     }
 
     private func submit(_ option: Int, for item: LearningQuestion) {
-        guard answer == nil else { return }
+        guard answer == nil, activeSince != nil, questions.indices.contains(index),
+              questions[index] == item else { return }
         answer = option
         if option == item.correct { correct += 1 }
         else { review.append(item) }
@@ -390,6 +474,10 @@ struct LearningView: View {
         stopAudio()
         feedback = "No signal"
         questionStarted = elapsed
+        waitingForSilence = selection.usesMicrophone
+        buildNotes = []
+        tapTimes = []
+        canTapRhythm = false
         evidenceStart = nil
         hadUncertainty = false
         hadNoSignal = false
@@ -418,6 +506,9 @@ struct LearningView: View {
         controller.releaseCapture(for: captureOwner)
         run = UUID()
         stopAudio()
+        captureOwner = UUID()
+        tapTimes = []
+        canTapRhythm = false
     }
 
     private func reset() {
@@ -436,6 +527,10 @@ struct LearningView: View {
         hadUncertainty = false
         confirmationTimes = []
         questionStarted = 0
+        waitingForSilence = selection.usesMicrophone
+        buildNotes = []
+        tapTimes = []
+        canTapRhythm = false
         showShape = false
         seconds = 0
         review = []
@@ -462,15 +557,27 @@ struct LearningView: View {
             }
             feedback = "Listen to the reference"
         }
+        let playbackRun = run
+        if item.tapOffsets != nil {
+            canTapRhythm = false
+            tapTimes = []
+        }
         playbackTask = Task {
             do {
                 try await controller.playLearningAudio(item, volume: volume, owner: captureOwner)
+                if item.tapOffsets != nil {
+                    try await Task.sleep(for: .seconds(item.beatSeconds * Double(item.audio.count)))
+                    guard !Task.isCancelled, run == playbackRun else { return }
+                    controller.stopLearningAudio(owner: captureOwner)
+                    canTapRhythm = true
+                }
                 if selection == .pitchMatch {
                     try await Task.sleep(for: .seconds(item.beatSeconds * Double(item.audio.count) + decay))
+                    guard !Task.isCancelled, run == playbackRun else { return }
                     controller.stopLearningAudio(owner: captureOwner)
                     feedback = "Preparing microphone"
                     await controller.requestCapture(for: captureOwner, workload: selection.usesChordInput ? .chord : .pitch)
-                    guard !Task.isCancelled else { return }
+                    guard !Task.isCancelled, run == playbackRun else { return }
                     feedback = "Play the reference pitch"
                     pitchReady = true
                 }
