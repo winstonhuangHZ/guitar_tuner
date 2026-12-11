@@ -3,6 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct LearningView: View {
+    @Environment(\.scenePhase) private var scenePhase
     let controller: TunerController
     let modes: [LearningMode]
     @State private var selection: LearningMode
@@ -79,6 +80,11 @@ struct LearningView: View {
             .buttonStyle(ToolkitButtonStyle())
         }
         .onDisappear { reset() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background, activeSince != nil {
+                pause()
+            }
+        }
         .onChange(of: controller.chromaFrame) { _, _ in
             if selection.usesChordInput { checkPerformance() }
         }
