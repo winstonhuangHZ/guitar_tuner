@@ -217,6 +217,7 @@ struct ChordTimeAttackView: View {
         .buttonStyle(ToolkitButtonStyle())
         #if os(macOS)
         .focusable()
+        .focusEffectDisabled()
         .focused($gameFocused)
         .onAppear { gameFocused = true }
         .onKeyPress(keys: ["1", "2", "3", "4"], phases: .down) { press in
