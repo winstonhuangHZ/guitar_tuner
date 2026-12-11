@@ -35,6 +35,8 @@ struct LearningView: View {
     @State private var confirmationTimes: [Double] = []
     @State private var uncertain = 0
     @State private var hadUncertainty = false
+    @State private var noSignal = 0
+    @State private var hadNoSignal = false
     @State private var pitchReady = false
     @State private var decay = 0.45
     @State private var playbackTask: Task<Void, Never>?
@@ -60,6 +62,7 @@ struct LearningView: View {
                         Text("\(key) · \(errors[key]?.count ?? 0) to review")
                     }
                     if uncertain > 0 { Text("\(uncertain) question(s) with uncertain input") }
+                    if noSignal > 0 { Text("\(noSignal) question(s) with no signal") }
                     if !confirmationTimes.isEmpty {
                         Text("Mean confirmation time \(confirmationTimes.reduce(0, +) / Double(confirmationTimes.count), specifier: "%.2f") s")
                     }
@@ -349,6 +352,10 @@ struct LearningView: View {
             } else { outcome = "Uncertain" }
         }
         feedback = outcome
+        if outcome == "No signal" && !hadNoSignal {
+            noSignal += 1
+            hadNoSignal = true
+        }
         if outcome == "Uncertain" && !hadUncertainty {
             uncertain += 1
             hadUncertainty = true
@@ -374,6 +381,7 @@ struct LearningView: View {
         questionStarted = elapsed
         evidenceStart = nil
         hadUncertainty = false
+        hadNoSignal = false
         pitchReady = false
         answer = nil
         index += 1
@@ -384,7 +392,7 @@ struct LearningView: View {
             pause()
             let summary = LearningResult(mode: selection, difficulty: difficulty, seconds: seconds,
                                          correct: correct, total: questions.count, skipped: skipped, review: review,
-                                         uncertain: uncertain, confirmationTimes: confirmationTimes,
+                                         uncertain: uncertain, noSignal: noSignal, confirmationTimes: confirmationTimes,
                                          tuning: controller.preset, capo: controller.capoFret)
             result = summary
             if recordsPractice { PracticeJournal.shared.record(summary) }
@@ -412,6 +420,8 @@ struct LearningView: View {
         correct = 0
         skipped = 0
         uncertain = 0
+        noSignal = 0
+        hadNoSignal = false
         hadUncertainty = false
         confirmationTimes = []
         questionStarted = 0
