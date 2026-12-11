@@ -4,7 +4,15 @@ import SwiftUI
 struct FretboardHuntView: View {
     let controller: TunerController
     @AppStorage("leftHandedDiagrams") private var leftHanded = false
-    @State private var findAll = true
+    private enum Mode: String, CaseIterable {
+        case findAll = "Find All"
+        case findOne = "Find a Note"
+        case namePosition = "Name a Position"
+    }
+
+    @State private var mode = Mode.findAll
+    @State private var promptedPosition: HuntRound.Position?
+    @State private var positionGuess: Int?
     @State private var upperFret = 5
     @State private var chromatic = false
     @AppStorage("fretboardHunt.lastResult") private var lastResult = ""
@@ -22,8 +30,14 @@ struct FretboardHuntView: View {
                 .foregroundStyle(.secondary)
             if let round, let target {
                 let note = Note(midiNumber: 60 + target).name.sharpName
-                Text(findAll ? "Find every \(note)" : "Find a \(note)").font(.title)
-                Text("\(round.found.count) / \(findAll ? round.answers.count : 1) found · \(round.mistakes) mistakes")
+                switch mode {
+                case .findAll: Text("Find every \(note)").font(.title)
+                case .findOne: Text("Find a \(note)").font(.title)
+                case .namePosition: Text("Name the marked position").font(.title)
+                }
+                if mode != .namePosition {
+                    Text("\(round.found.count) / \(mode == .findAll ? round.answers.count : 1) found · \(round.mistakes) mistakes")
+                }
                 ScrollView(.horizontal) {
                     Grid(alignment: .leading, horizontalSpacing: 4, verticalSpacing: 4) {
                         let frets = leftHanded ? Array((0...upperFret).reversed()) : Array(0...upperFret)
@@ -38,34 +52,52 @@ struct FretboardHuntView: View {
                                     let position = HuntRound.Position(string: string, fret: fret)
                                     let found = round.found.contains(position)
                                     let wrong = round.lastMistake == position
+                                    let marked = promptedPosition == position
                                     Button {
                                         select(position)
                                     } label: {
-                                        Text(found ? "\(note) ✓" : wrong ? "×" : "·")
+                                        Text(found ? "\(note) ✓" : marked ? "◆" : wrong ? "×" : "·")
                                             .frame(minWidth: 44, minHeight: 44)
-                                            .background(found ? TunerTheme.track : TunerTheme.subtleFill)
+                                            .background(found || marked ? TunerTheme.track : TunerTheme.subtleFill)
                                             .contentShape(Rectangle())
                                     }
                                     .buttonStyle(.plain)
                                     .accessibilityLabel("String \(string + 1), fret \(fret)")
-                                    .accessibilityValue(found ? "Found \(note)" : wrong ? "Incorrect" : "")
+                                    .accessibilityValue(found ? "Found \(note)" : marked ? "Target position" : wrong ? "Incorrect" : "")
+                                    .disabled(mode == .namePosition)
                                 }
                             }
                         }
                     }
                 }
-                if round.assisted { Text("Hint used").foregroundStyle(.secondary) }
-                Button(round.complete ? "Complete! Next note" : "Find the remaining notes") { next() }
-                    .buttonStyle(ToolkitButtonStyle(prominent: true)).disabled(!round.complete)
+                if mode == .namePosition {
+                    let notes = chromatic ? Array(0..<12) : [0, 2, 4, 5, 7, 9, 11]
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 60))]) {
+                        ForEach(notes, id: \.self) { pitchClass in
+                            Button(Note(midiNumber: 60 + pitchClass).name.sharpName) {
+                                positionGuess = pitchClass
+                                if pitchClass == target { lastResult = "Last position · \(note) · correct" }
+                            }
+                            .buttonStyle(ToolkitButtonStyle())
+                        }
+                    }
+                    if let positionGuess { Text(positionGuess == target ? "Correct · \(note)" : "Try again") }
+                    Button("Next position") { next() }.disabled(positionGuess != target)
+                } else {
+                    if round.assisted { Text("Hint used").foregroundStyle(.secondary) }
+                    Button(round.complete ? "Complete! Next note" : "Find the remaining notes") { next() }
+                        .buttonStyle(ToolkitButtonStyle(prominent: true)).disabled(!round.complete)
+                }
                 HStack {
-                    Button("Hint") { self.round?.hint(); rememberResult() }.disabled(round.complete)
+                    if mode != .namePosition {
+                        Button("Hint") { self.round?.hint(); rememberResult() }.disabled(round.complete)
+                    }
                     Button("Skip") { next() }
                     Button("Setup") { reset() }
                 }
             } else {
-                Picker("Mode", selection: $findAll) {
-                    Text("Find All").tag(true)
-                    Text("Find a Note").tag(false)
+                Picker("Mode", selection: $mode) {
+                    ForEach(Mode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }
                 Picker("Frets", selection: $upperFret) {
                     Text("0–5").tag(5)
@@ -86,6 +118,8 @@ struct FretboardHuntView: View {
         target = nil
         round = nil
         bag = []
+        promptedPosition = nil
+        positionGuess = nil
     }
 
     private func select(_ position: HuntRound.Position) {
@@ -107,6 +141,8 @@ struct FretboardHuntView: View {
         }
         guard let note = bag.popLast(), let answers = positions[note] else { return }
         target = note
-        round = HuntRound(answers: answers, findAll: findAll)
+        round = HuntRound(answers: answers, findAll: mode == .findAll)
+        promptedPosition = mode == .namePosition ? answers.randomElement() : nil
+        positionGuess = nil
     }
 }

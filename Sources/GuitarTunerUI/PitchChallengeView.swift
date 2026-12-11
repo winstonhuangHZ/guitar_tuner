@@ -84,6 +84,12 @@ struct PitchChallengeView: View {
             }
         }
         .onDisappear { reset() }
+        .onChange(of: controller.isRunning) { _, isRunning in
+            if isRunning, playback != nil {
+                stopPlayback()
+                error = "Listening started in another activity. Stop listening there before replaying."
+            }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background, round != nil, answered < trialCount { pause() }
         }
@@ -134,6 +140,10 @@ struct PitchChallengeView: View {
 
     private func play() {
         guard playback == nil else { return }
+        guard !controller.isRunning, controller.status != .requestingPermission else {
+            error = "Stop listening in the other activity before playing the pair."
+            return
+        }
         let token = owner
         let question = LearningQuestion.pitchPair(first: pair[0], second: pair[1])
         error = nil

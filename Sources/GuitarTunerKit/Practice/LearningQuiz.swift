@@ -36,6 +36,13 @@ public struct LearningQuestion: Codable, Equatable, Sendable {
     public var eventBeats: [Int]?
     public var tapOffsets: [Int]?
 
+    public static func chordReference(_ notes: [Int]) -> Self {
+        var item = Self(prompt: "", choices: [], correct: 0, explanation: "",
+                        audio: [notes.map(Double.init)])
+        item.beatSeconds = 0.8
+        return item
+    }
+
     public static func pitchPair(first: Double, second: Double) -> Self {
         var item = Self(prompt: "", choices: [], correct: 0, explanation: "",
                         audio: [[first], [], [second]])

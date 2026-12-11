@@ -50,6 +50,7 @@ struct LearningView: View {
     @State private var hadNoSignal = false
     @State private var pitchReady = false
     @State private var decay = 0.45
+    @State private var playingChordReference = false
     @State private var playbackTask: Task<Void, Never>?
     @AppStorage("recordsPracticeJournal") private var recordsPractice = true
 
@@ -265,6 +266,14 @@ struct LearningView: View {
                     Text(controller.status.message ?? feedback)
                     if selection.usesChordInput {
                         Toggle("Show shape", isOn: $showShape)
+                        if let diagram = item.diagram {
+                            Button("Hear reference chord", systemImage: "speaker.wave.2") {
+                                play(LearningQuestion.chordReference(diagram.notes.map {
+                                    $0.midiNumber + controller.capoFret
+                                }))
+                            }
+                            .disabled(playingChordReference)
+                        }
                     }
                     if controller.status == .permissionDenied {
                         Button("Retry microphone access") { Task { await controller.requestCapture(for: captureOwner, workload: selection.usesChordInput ? .chord : .pitch) } }
@@ -428,7 +437,7 @@ struct LearningView: View {
     }
 
     private func checkPerformance() {
-        guard activeSince != nil, controller.isRunning, questions.indices.contains(index) else { return }
+        guard activeSince != nil, !playingChordReference, controller.isRunning, questions.indices.contains(index) else { return }
         let item = questions[index]
         let outcome: String
         if selection == .pitchMatch {
@@ -567,6 +576,7 @@ struct LearningView: View {
     private func stopAudio() {
         playbackTask?.cancel()
         playbackTask = nil
+        playingChordReference = false
         controller.stopLearningAudio(owner: captureOwner)
     }
 
@@ -585,6 +595,12 @@ struct LearningView: View {
             feedback = "Listen to the reference"
         }
         let playbackRun = run
+        if selection.usesChordInput {
+            playingChordReference = true
+            waitingForSilence = true
+            evidenceStart = nil
+            feedback = "Playing reference"
+        }
         if item.tapOffsets != nil {
             canTapRhythm = false
             tapTimes = []
@@ -592,6 +608,13 @@ struct LearningView: View {
         playbackTask = Task {
             do {
                 try await controller.playLearningAudio(item, volume: volume, owner: captureOwner)
+                if selection.usesChordInput {
+                    try await Task.sleep(for: .seconds(item.beatSeconds))
+                    guard !Task.isCancelled, run == playbackRun else { return }
+                    controller.stopLearningAudio(owner: captureOwner)
+                    playingChordReference = false
+                    feedback = "Mute the strings, then play"
+                }
                 if item.tapOffsets != nil {
                     try await Task.sleep(for: .seconds(item.beatSeconds * Double(item.audio.count)))
                     guard !Task.isCancelled, run == playbackRun else { return }
@@ -609,7 +632,10 @@ struct LearningView: View {
                     pitchReady = true
                 }
             }
-            catch where !Task.isCancelled { self.error = error.localizedDescription }
+            catch where !Task.isCancelled {
+                playingChordReference = false
+                self.error = error.localizedDescription
+            }
             catch {}
         }
     }
