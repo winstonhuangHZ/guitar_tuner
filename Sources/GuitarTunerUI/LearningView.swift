@@ -302,6 +302,7 @@ struct LearningView: View {
 
     private func resume() {
         activeSince = .now
+        run = UUID()
     }
 
     private func checkPerformance() {
@@ -380,7 +381,6 @@ struct LearningView: View {
     private func pause() {
         seconds = elapsed
         activeSince = nil
-        memoryVisible = false
         evidenceStart = nil
         pitchReady = false
         controller.releaseCapture(for: captureOwner)
