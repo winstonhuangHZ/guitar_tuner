@@ -66,14 +66,24 @@ public final class TunerController {
         }
     }
 
-    public var bendSession: BendSession = {
-        guard let data = UserDefaults.standard.data(forKey: "bendSession"),
-              let saved = try? JSONDecoder().decode(BendSession.self, from: data) else { return BendSession() }
-        return saved
+    public private(set) var bendTrainer: BendTrainer = {
+        let defaults = UserDefaults.standard
+        let saved = defaults.data(forKey: "bendSession")
+            .flatMap { try? JSONDecoder().decode(BendSession.self, from: $0) }
+        let target = defaults.object(forKey: "bendTargetCents") as? Double ?? saved?.targetCents ?? 200
+        return BendTrainer(targetCents: target, lastResult: saved)
     }()
 
-    public func saveBendSession() {
-        if let data = try? JSONEncoder().encode(bendSession) {
+    public func resetBendTrainer(target: Double? = nil) {
+        bendTrainer.reset(target: target)
+        if let target { UserDefaults.standard.set(target, forKey: "bendTargetCents") }
+    }
+
+    public func consumeBendReading(_ reading: TunerReading, owner: UUID) {
+        guard captureOwners[owner] != nil, isRunning else { return }
+        let playbackActive = playback.canContaminateInput(at: reading.timestamp)
+        if let completed = bendTrainer.ingest(reading, playback: playbackActive),
+           let data = try? JSONEncoder().encode(completed) {
             UserDefaults.standard.set(data, forKey: "bendSession")
         }
     }

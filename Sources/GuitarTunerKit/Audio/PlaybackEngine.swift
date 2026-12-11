@@ -45,6 +45,13 @@ final class PlaybackEngine {
     private var volume: Double = 0.7
 
     private(set) var isMetronomeRunning = false
+    // Allow for output latency, room decay and the trailing analysis window.
+    private let inputRecoverySeconds = 0.3
+    private var inputRecoveryUntil: TimeInterval = 0
+
+    func canContaminateInput(at time: TimeInterval) -> Bool {
+        isMetronomeRunning || time <= inputRecoveryUntil
+    }
     /// Called on the main actor for every scheduled click.
     var onBeat: ((MetronomeBeat) -> Void)?
 
@@ -88,6 +95,8 @@ final class PlaybackEngine {
         guard player.engine != nil, let bufferFormat, !samples.isEmpty,
               let buffer = Self.makeBuffer(samples: samples, format: bufferFormat) else { return }
         if !player.isPlaying { player.play() }
+        inputRecoveryUntil = Date.timeIntervalSinceReferenceDate
+            + Double(buffer.frameLength) / bufferFormat.sampleRate + inputRecoverySeconds
         player.scheduleBuffer(buffer, at: nil, options: [.interrupts], completionHandler: nil)
     }
 
@@ -95,6 +104,7 @@ final class PlaybackEngine {
     /// when it is not running.
     func stopTone() {
         guard !isMetronomeRunning else { return }
+        markPlaybackStopped()
         player.stop()
     }
 
@@ -148,12 +158,20 @@ final class PlaybackEngine {
     func stopMetronome() {
         timer?.invalidate()
         timer = nil
+        markPlaybackStopped()
         isMetronomeRunning = false
         player.stop()
     }
 
     func stopAll() {
         stopMetronome()
+    }
+
+    private func markPlaybackStopped() {
+        let now = Date.timeIntervalSinceReferenceDate
+        if isMetronomeRunning || inputRecoveryUntil > now {
+            inputRecoveryUntil = now + inputRecoverySeconds
+        }
     }
 
     /// Schedules every tick that falls inside the look-ahead window.

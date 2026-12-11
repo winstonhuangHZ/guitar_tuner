@@ -4,7 +4,8 @@ import SwiftUI
 struct BendTrainerView: View {
     @State private var captureOwner = UUID()
     @Bindable var controller: TunerController
-    private var session: BendSession { controller.bendSession }
+    private var trainer: BendTrainer { controller.bendTrainer }
+    private var session: BendSession { trainer.display }
     private var baseName: String {
         guard let frequency = session.baseFrequency,
               let note = NoteMath.nearestNote(forFrequency: frequency, referencePitch: controller.referencePitch)?.note else { return "—" }
@@ -16,134 +17,105 @@ struct BendTrainerView: View {
         return note.description()
     }
     var body: some View {
-        ZStack {
-            TunerTheme.background
-            #if os(macOS)
-            macLayout
-            #else
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    Text("Bend trainer").font(.title2.weight(.semibold))
-                    Text("Hold a steady starting note, lock it, then bend and return.").foregroundStyle(.secondary)
-                    VStack(alignment: .leading, spacing: 16) {
-                        HStack {
-                            Button("Half step") { reset(100) }
-                            Button("Whole step") { reset(200) }
-                            Button("1½ steps") { reset(300) }
-                        }.buttonStyle(ToolkitButtonStyle())
-                        HStack {
-                            Text("Target")
-                            Slider(value: Binding(get: { session.targetCents }, set: { reset($0) }), in: 25...400, step: 25)
-                            Text("+\(Int(session.targetCents))¢").monospacedDigit().frame(width: 65)
-                        }
-                        HStack(alignment: .top) {
-                            VStack(alignment: .leading, spacing: 5) {
-                                Text("Starting note → target").font(.caption).foregroundStyle(.secondary)
-                                Text("\(baseName) → \(targetName)").font(.title2.weight(.semibold))
-                            }
-                            Spacer()
-                            VStack(alignment: .trailing, spacing: 5) {
-                                Text("Target deviation").font(.caption).foregroundStyle(.secondary)
-                                Text(session.currentCents.map { TunerFormat.cents($0 - session.targetCents) } ?? "—")
-                                    .font(.title2.monospacedDigit())
-                            }
-                        }
-                        HStack {
-                            Button("Lock note") { controller.bendSession.lock(); controller.saveBendSession() }
-                                .buttonStyle(ToolkitButtonStyle(prominent: true)).disabled(!session.canLock)
-                            Button("New attempt") { reset(session.targetCents) }.buttonStyle(ToolkitButtonStyle())
-                            Spacer()
-                            Text(statusText).font(.caption).foregroundStyle(.secondary)
-                        }
-                        chart.frame(height: 220)
-                        HStack(alignment: .top) {
-                            metric("Target hold", String(format: "%.1f s", session.longestHold))
-                            metric("Overshoot", session.peakCents.map { TunerFormat.cents(max(0, $0 - session.targetCents)) } ?? "—")
-                            metric("Result", session.reachedTarget ? "Held" : "Not held")
-                        }
-                        Divider()
-                        Text("Lock  →  Bend  →  Hold  →  Release")
-                            .font(.subheadline.weight(.medium))
-                        Text("Hold within ±10¢ for 0.5 s. Gaps indicate unreliable input. Peak covers the whole attempt.")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }.tunerCard()
-                    if let message = controller.status.message { Text(message).foregroundStyle(TunerTheme.sharp) }
-                    if !controller.isRunning { Button("Start listening") { Task { await controller.requestCapture(for: captureOwner) } }.buttonStyle(ToolkitButtonStyle(prominent: true)) }
-                }.padding(20).frame(maxWidth: 640).frame(maxWidth: .infinity)
+        ToolkitPage(title: "Bend Trainer") {
+            Text("Pluck and hold an unbent note. When it locks, bend to the target, hold, return to pitch, then mute.")
+                .foregroundStyle(.secondary)
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 16) {
+                    controls.frame(minWidth: 245, maxWidth: 285)
+                    feedback.frame(minWidth: 360, maxWidth: .infinity)
+                }
+                VStack(spacing: 16) {
+                    controls
+                    feedback
+                }
             }
-            #endif
         }
-        .task { await controller.requestCapture(for: captureOwner) }
-        .onDisappear {
-            controller.saveBendSession()
-            controller.releaseCapture(for: captureOwner)
+        .task {
+            controller.resetBendTrainer()
+            await controller.requestCapture(for: captureOwner)
         }
+        .onDisappear { controller.releaseCapture(for: captureOwner) }
         .onChange(of: controller.reading) { _, reading in
-            let valid = !reading.isHeld && reading.clarity >= 0.55 && reading.rms >= reading.gate
-            let previous = session.phase
-            controller.bendSession.ingest(frequency: valid ? reading.rawFrequency : nil, time: reading.timestamp)
-            if previous != .completed && session.phase == .completed { controller.saveBendSession() }
+            controller.consumeBendReading(reading, owner: captureOwner)
         }
     }
-    #if os(macOS)
-    private var macLayout: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Bend trainer").font(.title2.weight(.semibold))
-            HStack(alignment: .top, spacing: 16) {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text("Target interval").tunerSectionTitle()
-                    HStack {
-                        Button("½ step") { reset(100) }
-                        Button("Whole step") { reset(200) }
-                        Button("1½ steps") { reset(300) }
-                    }.buttonStyle(ToolkitButtonStyle())
-                    HStack {
-                        Slider(value: Binding(get: { session.targetCents }, set: { reset($0) }), in: 25...400, step: 25)
-                        Text("+\(Int(session.targetCents))¢").monospacedDigit().frame(width: 60)
-                    }
-                    Divider()
-                    Text("Starting note → target").font(.caption).foregroundStyle(.secondary)
-                    Text("\(baseName) → \(targetName)").font(.title2.weight(.semibold))
-                    HStack {
-                        Button("Lock note") { controller.bendSession.lock(); controller.saveBendSession() }.buttonStyle(ToolkitButtonStyle(prominent: true)).disabled(!session.canLock)
-                        Button("New attempt") { reset(session.targetCents) }.buttonStyle(ToolkitButtonStyle())
-                    }
-                    Text(statusText).font(.callout).foregroundStyle(.secondary)
-                    Text("Hold within ±10¢ for 0.5 seconds, then release.").font(.caption).foregroundStyle(.secondary)
-                    if let message = controller.status.message { Text(message).font(.caption).foregroundStyle(TunerTheme.sharp) }
-                    if !controller.isRunning { Button("Start listening") { Task { await controller.requestCapture(for: captureOwner) } } }
-                }.tunerCard().frame(maxWidth: .infinity)
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack {
-                        Text("Target deviation").tunerSectionTitle()
-                        Spacer()
-                        Text(session.currentCents.map { TunerFormat.cents($0 - session.targetCents) } ?? "—").font(.title3.monospacedDigit())
-                    }
-                    chart.frame(height: 220)
-                    HStack {
-                        metric("Target hold", String(format: "%.1f s", session.longestHold))
-                        metric("Overshoot", session.peakCents.map { TunerFormat.cents(max(0, $0 - session.targetCents)) } ?? "—")
-                        metric("Result", session.reachedTarget ? "Held" : "Not held")
-                    }
-                    Text("Lock  →  Bend  →  Hold  →  Release").font(.caption.weight(.medium))
-                    Text("Gaps indicate unreliable input. Peak covers the whole attempt.").font(.caption).foregroundStyle(.secondary)
-                }.tunerCard().frame(maxWidth: .infinity)
-            }.frame(maxHeight: .infinity, alignment: .top)
-        }.padding(20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+
+    private var controls: some View {
+        ToolkitSection(title: "Target interval") {
+            ToolkitChoiceGroup(title: "Target interval", selection: target, values: [100.0, 200, 300]) { cents in
+                switch cents {
+                case 100: Text("½ step")
+                case 200: Text("Whole step")
+                default: Text("1½ steps")
+                }
+            }
+            HStack {
+                Slider(value: target, in: 25...400, step: 25)
+                    .accessibilityLabel("Target cents")
+                Text("+\(Int(trainer.targetCents))¢").monospacedDigit()
+            }
+            Label(statusText, systemImage: statusIcon)
+                .font(.headline)
+                .accessibilityAddTraits(.updatesFrequently)
+            if let message = controller.status.message { Text(message).foregroundStyle(.secondary) }
+            if !controller.isRunning {
+                Button("Start listening") {
+                    Task { await controller.requestCapture(for: captureOwner) }
+                }.buttonStyle(ToolkitButtonStyle(prominent: true))
+            }
+            Button("Reset attempt") { controller.resetBendTrainer() }
+                .buttonStyle(ToolkitButtonStyle())
+                .disabled(trainer.state == .waitingForMute || trainer.state == .armed)
+        }
     }
-    #endif
+
+    private var feedback: some View {
+        let title: LocalizedStringKey = trainer.state == .measuring ? "Live bend"
+            : trainer.lastResult == nil ? "Bend feedback" : "Last attempt"
+        return ToolkitSection(title: title) {
+            HStack {
+                metric("Starting note → target", "\(baseName) → \(targetName)")
+                metric("Target deviation", session.currentCents.map { TunerFormat.cents($0 - session.targetCents) } ?? "—")
+            }
+            chart.frame(height: 220)
+            HStack(alignment: .top) {
+                metric("Target hold", String(format: "%.1f s", session.longestHold))
+                metric("Overshoot", session.peakCents.map { TunerFormat.cents(max(0, $0 - session.targetCents)) } ?? "—")
+                metric("Result", session.phase == .completed ? (session.reachedTarget ? "Held" : "Not held") : "—")
+            }
+            Text("Hold within ±10¢ for 0.5 seconds. Gaps in the chart mark unreliable input.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private var target: Binding<Double> {
+        Binding(get: { trainer.targetCents }, set: { controller.resetBendTrainer(target: $0) })
+    }
+
+    private var statusIcon: String {
+        switch trainer.state {
+        case .waitingForMute: "speaker.slash"
+        case .armed, .acquiring: "waveform"
+        case .measuring: "lock.fill"
+        case .complete: "checkmark.circle"
+        }
+    }
 
     private var statusText: String {
-        switch session.phase {
-        case .preparing: "Hold a steady note"
-        case .ready: "Ready to lock"
-        case .bending: "Bend toward target"
-        case .holding: session.reachedTarget ? "Target held · release" : "Hold at target"
-        case .releasing: "Return to starting pitch"
-        case .completed: session.reachedTarget ? "Attempt complete" : "Completed without target hold"
+        switch trainer.state {
+        case .waitingForMute: "Mute the strings to arm"
+        case .armed: "Play the unbent note"
+        case .acquiring: "Hold the unbent note steady"
+        case .complete: "Attempt complete · mute to repeat"
+        case .measuring:
+            switch session.phase {
+            case .holding: session.reachedTarget ? "Target held · return to pitch" : "Hold at target"
+            case .releasing: "Keep the note at its starting pitch"
+            default: "Starting note locked · bend toward target"
+            }
         }
     }
-    private func reset(_ target: Double) { controller.bendSession.reset(target: target); controller.saveBendSession() }
     private func metric(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 5) { Text(title).font(.caption).foregroundStyle(.secondary); Text(value).font(.headline.monospacedDigit()) }.frame(maxWidth: .infinity, alignment: .leading)
     }

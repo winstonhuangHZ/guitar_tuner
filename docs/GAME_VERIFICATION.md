@@ -24,3 +24,12 @@ On macOS, capture the workspace at default width and after narrowing it until th
 On iPhone, capture the tuner, tuning-library search, Games hub and Hunt grid at a narrow width and a large Dynamic Type size. Check that the bottom workspace controls scroll, the Hunt board pans, and **Use tuning** stays reachable. Repeat representative screens in dark appearance.
 
 Use keyboard focus on Mac and VoiceOver on iPhone to select a short choice, change a toggle, start a round, and exit it. Verify selection is announced and the correct answer is not revealed by the chord diagram or pitch prompt. Enable Reduce Motion and verify the tuner needle and metronome remain readable without interpolation or scaling. Use the interaction checks above for scoring and audio.
+
+## Hands-free Bend Trainer smoke test
+
+On macOS, open **Bend Trainer** in the sidebar. On iPhone, open **Practice → Bend Trainer**. Allow microphone access, choose **Whole step**, and mute until the trainer asks for an unbent note.
+
+1. Fret and pluck a note. Keep it steady until the lock icon and “Starting note locked” appear. Bend a whole step, hold near the target for at least half a second, and return to the starting pitch while the note still rings.
+2. Check that the attempt completes once and that target hold, peak-derived overshoot, and the chart remain visible. Mute, then pluck the same fret again. Check that it locks without touching the screen or keyboard.
+3. Start another bend and mute before returning, even if the target was held. Confirm it re-arms without a completed result. While learning a baseline, try an intentionally unstable pluck and then mute and retry.
+4. On Mac, play a reference tone from the compact tuner while Bend Trainer is open. Verify that the tone cannot become the baseline. Confirm a new pluck can lock after the output finishes and the input goes quiet.

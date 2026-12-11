@@ -33,4 +33,89 @@ func runBendSessionChecks(_ runner: CheckRunner) {
     var noisy = BendSession()
     for index in 0..<10 { noisy.ingest(frequency: frequency(index % 2 == 0 ? 0 : 30), time: Double(index) * 0.05) }
     runner.expect(!noisy.canLock, "unstable note cannot lock")
+    runner.group("Hands-free bend trainer")
+    var trainer = BendTrainer()
+    var clock = 1.0
+    var completions: [BendSession] = []
+
+    func frame(_ cents: Double? = nil, rms: Double = 0.0001, clarity: Double = 0.85,
+               held: Bool = false, playback: Bool = false, count: Int = 1) {
+        for _ in 0..<count {
+            clock += 0.05
+            let reading = TunerReading(rawFrequency: cents.map(frequency), clarity: clarity, rms: rms,
+                                       gate: 0.002, isHeld: held, timestamp: clock)
+            if let result = trainer.ingest(reading, playback: playback) { completions.append(result) }
+        }
+    }
+
+    func mute() { frame(count: 8) }
+    func pitch(_ cents: Double, count: Int) { frame(cents, rms: 0.02, count: count) }
+
+    pitch(0, count: 12)
+    runner.equal(trainer.state, .waitingForMute, "a sustained sound on entry cannot lock")
+    mute()
+    pitch(0, count: 4)
+    runner.equal(trainer.state, .acquiring, "a pluck needs a stable window")
+    pitch(0, count: 6)
+    runner.equal(trainer.state, .measuring, "stable unbent note locks hands-free")
+    runner.near(trainer.display.baseFrequency ?? 0, 220, accuracy: 0.01, "auto lock measures baseline")
+    pitch(90, count: 4)
+    pitch(200, count: 14)
+    runner.expect(trainer.display.reachedTarget, "target hold is measured")
+    frame(rms: 0.02, count: 12)
+    runner.equal(trainer.state, .measuring, "loud dropout is not silence")
+    pitch(90, count: 4)
+    pitch(0, count: 10)
+    runner.equal(completions.count, 1, "release produces one save event")
+    pitch(0, count: 18)
+    runner.equal(trainer.state, .complete, "returning pitch cannot re-lock")
+    runner.equal(completions.count, 1, "completed frames do not produce extra saves")
+    mute()
+    runner.equal(trainer.state, .armed, "real silence re-arms")
+    runner.equal(trainer.display.phase, .completed, "last result remains visible after silence")
+    pitch(0, count: 10)
+    runner.equal(trainer.state, .measuring, "same note locks after silence")
+    runner.equal(trainer.display.phase, .bending, "new baseline replaces the previous result")
+    pitch(80, count: 4)
+    pitch(200, count: 14)
+    runner.expect(trainer.display.reachedTarget, "second attempt holds before muting")
+    mute()
+    runner.equal(trainer.state, .armed, "muting before return abandons and re-arms")
+    runner.equal(completions.count, 1, "abort produces no save event")
+
+    frame(0, rms: 0.02, clarity: 0.4, count: 10)
+    pitch(0, count: 10)
+    runner.equal(trainer.state, .waitingForMute, "low confidence followed by sustained pitch cannot lock")
+    mute()
+    frame(0, rms: 0.02, held: true, count: 10)
+    runner.equal(trainer.state, .waitingForMute, "held readings cannot lock")
+    mute()
+    for n in 0..<10 { pitch(Double(n) * 12, count: 1) }
+    pitch(110, count: 14)
+    runner.equal(trainer.state, .waitingForMute, "a moving pitch settling at the top cannot lock")
+    mute()
+    pitch(0, count: 4)
+    frame(rms: 0.018)
+    pitch(0, count: 14)
+    runner.equal(trainer.state, .waitingForMute, "a dropout interrupts baseline acquisition")
+    mute()
+    frame(0, rms: 0.02, playback: true, count: 14)
+    pitch(0, count: 14)
+    runner.equal(trainer.state, .waitingForMute, "reference playback and trailing sound cannot lock")
+    frame(playback: true, count: 10)
+    runner.equal(trainer.state, .waitingForMute, "quiet frames during reference playback do not arm")
+    mute()
+    pitch(0, count: 4)
+    clock += 1
+    pitch(0, count: 14)
+    runner.equal(trainer.state, .waitingForMute, "an analysis gap cannot become a fresh onset")
+    mute()
+    for n in 0..<14 { pitch(n.isMultiple(of: 2) ? -13 : 13, count: 1) }
+    pitch(0, count: 14)
+    runner.equal(trainer.state, .waitingForMute, "noisy pitch cannot turn into an accidental lock")
+    mute()
+    pitch(0, count: 10)
+    mute()
+    runner.equal(trainer.state, .armed, "muting before the bend also re-arms")
+    runner.equal(completions.count, 1, "the aborted and invalid runs produced no further save events")
 }
