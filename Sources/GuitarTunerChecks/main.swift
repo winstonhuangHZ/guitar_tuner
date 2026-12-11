@@ -28,5 +28,6 @@ runProgressionChecks(runner)
 runHistoryChecks(runner)
 runLearningChecks(runner)
 runChordTimeAttackChecks(runner)
+runGameActivityChecks(runner)
 
 exit(runner.report() ? 0 : 1)

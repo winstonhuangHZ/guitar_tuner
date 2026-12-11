@@ -9,7 +9,7 @@ struct PracticeToolsView: View {
             ToolkitPage(title: "Practice") {
                 ToolkitSection(title: "Training") {
                     link("Games", symbol: "gamecontroller") {
-                        ChordTimeAttackView(controller: controller)
+                        GameHubView(controller: controller)
                     }
                     link("Ear Training", symbol: "ear") {
                         LearningView(controller: controller, modes: LearningMode.earTraining)

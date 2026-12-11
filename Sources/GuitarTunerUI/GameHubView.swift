@@ -1,0 +1,63 @@
+import GuitarTunerKit
+import SwiftUI
+
+struct GameHubView: View {
+    let controller: TunerController
+    @State private var activity: Activity?
+
+    private enum Activity: String, Identifiable {
+        case timeAttack = "Chord Time Attack"
+        case hunt = "Fretboard Hunt"
+        case pitch = "Pitch Challenge"
+        case learning = "Chord Practice"
+        case ear = "Ear Training"
+
+        var id: Self { self }
+    }
+
+    var body: some View {
+        ToolkitPage(title: "Games") {
+            card(.timeAttack, symbol: "timer", description: "Name chord shapes against the clock.")
+            card(.hunt, symbol: "scope", description: "Find notes on the fretboard.")
+            card(.pitch, symbol: "waveform", description: "Listen and choose higher or lower.")
+            card(.learning, symbol: "guitars", description: "Practise chord shapes, memory, playing and switching.")
+            card(.ear, symbol: "ear", description: "Train intervals, harmony, scales, rhythm and pitch.")
+        }
+        .sheet(item: $activity) { activity in
+            VStack(spacing: 0) {
+                HStack {
+                    Spacer()
+                    Button("Done") { self.activity = nil }
+                }
+                .padding()
+                switch activity {
+                case .timeAttack: ChordTimeAttackView(controller: controller)
+                case .hunt: FretboardHuntView(controller: controller)
+                case .pitch: PitchChallengeView(controller: controller)
+                case .learning: LearningView(controller: controller, modes: LearningMode.games)
+                case .ear: LearningView(controller: controller, modes: LearningMode.earTraining)
+                }
+            }
+            #if os(macOS)
+            .frame(minWidth: 640, minHeight: 650)
+            #endif
+        }
+    }
+
+    private func card(_ activity: Activity, symbol: String, description: String) -> some View {
+        Button {
+            self.activity = activity
+        } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Label(activity.rawValue, systemImage: symbol).font(.headline)
+                    Text(description).font(.caption)
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+            }
+            .padding(.vertical, 10)
+        }
+        .buttonStyle(ToolkitButtonStyle())
+    }
+}

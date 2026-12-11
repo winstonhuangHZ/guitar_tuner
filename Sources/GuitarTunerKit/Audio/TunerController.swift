@@ -365,6 +365,7 @@ public final class TunerController {
     // MARK: - Lifecycle
 
     private var learningPlaybackID: UUID?
+    private var learningPlaybackOwner: UUID?
     private var captureGeneration = UUID()
     public enum CaptureWorkload: Sendable {
         case pitch, spectrum, chord
@@ -390,9 +391,10 @@ public final class TunerController {
                              chroma: captureOwners.values.contains(.chord))
     }
 
-    public func stopLearningAudio() {
-        guard learningPlaybackID != nil else { return }
+    public func stopLearningAudio(owner: UUID? = nil) {
+        guard learningPlaybackID != nil, owner == nil || owner == learningPlaybackOwner else { return }
         learningPlaybackID = nil
+        learningPlaybackOwner = nil
         playback.stopTone()
         #if canImport(AVFoundation)
         if !isRunning && !isMetronomeRunning {
@@ -404,10 +406,14 @@ public final class TunerController {
         #endif
     }
 
-    public func playLearningAudio(_ question: LearningQuestion, volume: Double) async throws {
+    public func playLearningAudio(_ question: LearningQuestion, volume: Double, owner: UUID? = nil) async throws {
         #if canImport(AVFoundation)
         guard !isMetronomeRunning else { throw TunerError.engineFailed("Stop the metronome before playing a training reference.") }
+        guard learningPlaybackID == nil || learningPlaybackOwner == owner else {
+            throw TunerError.engineFailed("Another activity is playing a training reference.")
+        }
         let id = UUID()
+        learningPlaybackOwner = owner
         learningPlaybackID = id
         playback.stopTone()
         let rate = outputSampleRate

@@ -445,7 +445,7 @@ struct LearningView: View {
     private func stopAudio() {
         playbackTask?.cancel()
         playbackTask = nil
-        controller.stopLearningAudio()
+        controller.stopLearningAudio(owner: captureOwner)
     }
 
     private func play(_ item: LearningQuestion) {
@@ -464,10 +464,10 @@ struct LearningView: View {
         }
         playbackTask = Task {
             do {
-                try await controller.playLearningAudio(item, volume: volume)
+                try await controller.playLearningAudio(item, volume: volume, owner: captureOwner)
                 if selection == .pitchMatch {
                     try await Task.sleep(for: .seconds(item.beatSeconds * Double(item.audio.count) + decay))
-                    controller.stopLearningAudio()
+                    controller.stopLearningAudio(owner: captureOwner)
                     feedback = "Preparing microphone"
                     await controller.requestCapture(for: captureOwner, workload: selection.usesChordInput ? .chord : .pitch)
                     guard !Task.isCancelled else { return }

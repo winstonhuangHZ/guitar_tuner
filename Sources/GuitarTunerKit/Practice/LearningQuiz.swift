@@ -31,6 +31,10 @@ public struct LearningQuestion: Codable, Equatable, Sendable {
     public var beatSeconds = 0.48
     public var targetNote: Double?
     public var timbre: Int?
+
+    public static func pitchPair(_ notes: [Double]) -> Self {
+        Self(prompt: "", choices: [], correct: 0, explanation: "", audio: notes.map { [$0] })
+    }
 }
 
 public enum LearningQuestions {
