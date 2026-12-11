@@ -123,6 +123,7 @@ public final class TunerController {
     public internal(set) var progression: Progression = ProgressionTemplate.popFour.resolve(in: .cMajor)
     /// Key the progression is played in; its shapes are generated from this.
     public internal(set) var customProgression: CustomProgression?
+    public internal(set) var customProgressionError: String?
     var progressionCountInBeats = 0
     public internal(set) var progressionKey: ProgressionKey = .cMajor
     public internal(set) var progressionUpdate: ProgressionTrainer.BeatUpdate?
@@ -442,10 +443,16 @@ public final class TunerController {
     private nonisolated static func renderLearningAudio(
         _ question: LearningQuestion, rate: Double, reference: Double, volume: Double
     ) async -> [Float] {
-        question.audio.flatMap { notes in
+        let partials: [Double]
+        switch question.timbre {
+        case 1: partials = [1, 0.18, 0.40, 0.11]
+        case 2: partials = [1, 0.72, 0.12, 0.22, 0.06]
+        default: partials = ToneSynthesizer.pluckPartials
+        }
+        return question.audio.flatMap { notes in
             let frequencies = notes.map { NoteMath.frequency(midiNumber: $0, referencePitch: reference) }
             let duration = question.beatSeconds
-            let samples = ToneSynthesizer.chord(frequencies: frequencies, duration: duration, sampleRate: rate)
+            let samples = ToneSynthesizer.chord(frequencies: frequencies, duration: duration, sampleRate: rate, partials: partials)
             let peak = samples.reduce(Float.zero) { max($0, abs($1)) }
             guard peak > 0 else { return samples }
             let gain = Float(min(1, max(0, volume))) * 0.8 / peak
@@ -564,6 +571,14 @@ public final class TunerController {
         }
         storedSelection = selection
         if presetChanged {
+            if let customProgression {
+                stopProgression()
+                do {
+                    setProgression(try customProgression.resolve(tuning: selection.preset))
+                } catch {
+                    customProgressionError = error.localizedDescription
+                }
+            }
             lastStableTarget = nil
             history.removeAll(keepingCapacity: true)
         }

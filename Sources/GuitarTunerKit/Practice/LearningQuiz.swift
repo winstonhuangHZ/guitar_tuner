@@ -30,6 +30,7 @@ public struct LearningQuestion: Codable, Equatable, Sendable {
     public var audio: [[Double]] = []
     public var beatSeconds = 0.48
     public var targetNote: Double?
+    public var timbre: Int?
 }
 
 public enum LearningQuestions {
@@ -101,8 +102,17 @@ public enum LearningQuestions {
                 let fret = Int.random(in: 0...[4, 8, 12][level], using: &rng)
                 let answer = Note(midiNumber: string.midiNumber + fret + capo).name.sharpName
                 let position = "string \(tuning.strings.count - string.id), fret \(fret)"
-                return question(capo == 0 ? "Which note sounds on \(position)?" : "Which note sounds on \(position) relative to the capo?",
-                                answer: answer, options: NoteName.allCases.map(\.sharpName))
+                if Bool.random(using: &rng) {
+                    return question(capo == 0 ? "Which note sounds on \(position)?" : "Which note sounds on \(position) relative to the capo?",
+                                    answer: answer, options: NoteName.allCases.map(\.sharpName))
+                }
+                let octave = Note(midiNumber: string.midiNumber + fret + capo)
+                let wrongFrets = (0...[4, 8, 12][level]).filter { candidate in
+                    Note(midiNumber: string.midiNumber + candidate + capo).name != octave.name
+                }
+                return question("Find \(octave.description()) on string \(tuning.strings.count - string.id)" +
+                                (capo == 0 ? "" : " relative to the capo"),
+                                answer: "Fret \(fret)", options: wrongFrets.map { "Fret \($0)" })
             case .sharpFlat:
                 let offset = min(50, max(5, cents ?? [50, 20, 5][level])) / 100
                 let sharp = Bool.random(using: &rng)
@@ -124,8 +134,10 @@ public enum LearningQuestions {
                 if level > 0 && quality != .sus2 && quality != .sus4 && Bool.random(using: &rng) {
                     notes.append(notes.removeFirst() + 12)
                 }
-                return question("Identify the chord quality", answer: quality.displayName,
-                                options: qualities.map(\.displayName), audio: [notes])
+                var item = question("Identify the chord quality", answer: quality.displayName,
+                                    options: qualities.map(\.displayName), audio: [notes])
+                item.timbre = level > 0 ? Int.random(in: 0...2, using: &rng) : 0
+                return item
             case .scale:
                 let scales = [("Major", [0, 2, 4, 5, 7, 9, 11, 12]), ("Natural minor", [0, 2, 3, 5, 7, 8, 10, 12]),
                               ("Major pentatonic", [0, 2, 4, 7, 9, 12]), ("Minor pentatonic", [0, 3, 5, 7, 10, 12]),

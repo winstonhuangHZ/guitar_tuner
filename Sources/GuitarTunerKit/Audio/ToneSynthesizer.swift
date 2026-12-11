@@ -45,7 +45,8 @@ public enum ToneSynthesizer {
         duration: Double,
         sampleRate: Double,
         amplitude: Double = 0.22,
-        decay: Double = 1.1
+        decay: Double = 1.1,
+        partials: [Double] = pluckPartials
     ) -> [Float] {
         let playable = frequencies.filter { $0 > 0 }
         guard !playable.isEmpty, duration > 0, sampleRate > 0 else { return [] }
@@ -55,7 +56,7 @@ public enum ToneSynthesizer {
         let perNote = amplitude / Double(playable.count).squareRoot()
 
         for frequency in playable {
-            for (offset, weight) in pluckPartials.enumerated() {
+            for (offset, weight) in partials.enumerated() {
                 let partialFrequency = frequency * Double(offset + 1)
                 guard partialFrequency < nyquist else { break }
                 let step = 2 * Double.pi * partialFrequency / sampleRate

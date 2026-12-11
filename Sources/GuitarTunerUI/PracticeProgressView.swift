@@ -89,6 +89,7 @@ public struct PracticeProgressView: View {
                 .foregroundStyle(controller.isProgressionRunning ? Color.primary : TunerTheme.onAccent)
             }
             .buttonStyle(.plain)
+            .disabled(controller.customProgressionError != nil)
         }
     }
 
@@ -131,6 +132,9 @@ public struct PracticeProgressView: View {
             if controller.customProgression == nil { keyPicker }
             else { Text(controller.progression.name).font(.headline) }
             Button("Build a progression") { showsBuilder = true }
+            if let error = controller.customProgressionError {
+                Text(error).foregroundStyle(.secondary)
+            }
 
             // Chord chips with the result of the last run.
             ScrollView(.horizontal, showsIndicators: false) {

@@ -70,6 +70,7 @@ public extension TunerController {
 
     /// Plays a whole progression once, so the player can hear the changes before trying.
     func playProgressionReference() {
+        guard customProgressionError == nil else { return }
         let rate = outputSampleRate
         let steps = progression.steps.map { step -> (frequencies: [Double], seconds: Double) in
             let frequencies = ToneSynthesizer.frequencies(
@@ -219,6 +220,7 @@ public extension TunerController {
     }
 
     func setProgression(_ newProgression: Progression) {
+        customProgressionError = nil
         if newProgression.templateID != customProgression?.id.uuidString { customProgression = nil }
         guard newProgression != progression else { return }
         progressionRunToken &+= 1
@@ -243,7 +245,7 @@ public extension TunerController {
 
     /// Starts listening for the progression, with the metronome keeping time.
     func startProgression() {
-        guard isRunning else { return }
+        guard isRunning, customProgressionError == nil else { return }
         progressionRunToken &+= 1
         let token = progressionRunToken
         Task {
