@@ -82,6 +82,14 @@ struct LearningView: View {
         .onChange(of: controller.reading.timestamp) { _, _ in
             if selection == .pitchMatch { checkPerformance() }
         }
+        .onChange(of: controller.status) { _, status in
+            guard selection == .pitchMatch, feedback == "Listen to the reference",
+                  status == .requestingPermission || status.isRunning else { return }
+            stopAudio()
+            pitchReady = false
+            feedback = "Waiting to play the reference"
+            error = "Stop listening in other windows before pitch matching."
+        }
         .onChange(of: controller.preset) { _, _ in reset() }
         .onChange(of: controller.capoFret) { _, _ in reset() }
         .task(id: generationRequest) {
@@ -421,7 +429,7 @@ struct LearningView: View {
             pitchReady = false
             evidenceStart = nil
             controller.releaseCapture(for: captureOwner)
-            guard !controller.isRunning else {
+            guard !controller.isRunning, controller.status != .requestingPermission else {
                 error = "Stop listening in other windows before pitch matching."
                 feedback = "Waiting to play the reference"
                 return
@@ -434,6 +442,7 @@ struct LearningView: View {
                 if selection == .pitchMatch {
                     try await Task.sleep(for: .seconds(item.beatSeconds * Double(item.audio.count) + decay))
                     controller.stopLearningAudio()
+                    feedback = "Preparing microphone"
                     await controller.requestCapture(for: captureOwner, workload: selection.usesChordInput ? .chord : .pitch)
                     guard !Task.isCancelled else { return }
                     feedback = "Play the reference pitch"
