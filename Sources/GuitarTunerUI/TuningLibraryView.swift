@@ -105,13 +105,19 @@ struct TuningLibraryView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Tuning Library").font(.system(.title2, design: .rounded).weight(.semibold))
-                    Text("Explore tunings and choose one for your instrument").font(.caption).foregroundStyle(.secondary)
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    libraryTitle
+                    Spacer(minLength: 16)
+                    headerActions
                 }
-                Spacer()
-                Button("Done") { dismiss() }.buttonStyle(ToolkitButtonStyle())
+                VStack(alignment: .leading, spacing: 12) {
+                    libraryTitle
+                    HStack {
+                        Spacer()
+                        headerActions
+                    }
+                }
             }
             #if os(macOS)
             HStack(alignment: .top, spacing: 16) {
@@ -146,6 +152,26 @@ struct TuningLibraryView: View {
         }
     }
 
+    private var libraryTitle: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Tuning Library").font(.system(.title2, design: .rounded).weight(.semibold))
+            Text("Explore tunings and choose one for your instrument")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private var headerActions: some View {
+        HStack(spacing: 8) {
+            Button("New tuning", systemImage: "plus") {
+                editing = nil
+                editorPresented = true
+            }
+            Button("Done") { dismiss() }
+        }
+        .buttonStyle(ToolkitButtonStyle())
+        .fixedSize()
+    }
+
     private var navigation: some View {
         VStack(alignment: .leading, spacing: 4) {
             ForEach(categories, id: \.self) { item in
@@ -165,14 +191,8 @@ struct TuningLibraryView: View {
                     .textFieldStyle(.plain)
             }.padding(12).tunerInset()
 
-            HStack {
-                Text(category).tunerSectionTitle()
-                Spacer()
-                Button("New tuning", systemImage: "plus") {
-                    editing = nil
-                    editorPresented = true
-                }.buttonStyle(ToolkitButtonStyle())
-            }
+            Text(category).tunerSectionTitle()
+
 
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 16) {
