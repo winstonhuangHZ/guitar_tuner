@@ -421,6 +421,11 @@ struct LearningView: View {
             pitchReady = false
             evidenceStart = nil
             controller.releaseCapture(for: captureOwner)
+            guard !controller.isRunning else {
+                error = "Stop listening in other windows before pitch matching."
+                feedback = "Waiting to play the reference"
+                return
+            }
             feedback = "Listen to the reference"
         }
         playbackTask = Task {
