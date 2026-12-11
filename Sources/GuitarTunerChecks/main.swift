@@ -25,5 +25,6 @@ runMetronomeChecks(runner)
 runToneSynthesizerChecks(runner)
 runProgressionChecks(runner)
 runHistoryChecks(runner)
+runLearningChecks(runner)
 
 exit(runner.report() ? 0 : 1)

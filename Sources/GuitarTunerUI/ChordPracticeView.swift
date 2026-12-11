@@ -3,7 +3,11 @@ import SwiftUI
 
 /// Chord library and listening practice for the current tuning.
 public struct ChordPracticeView: View {
+    @State private var captureOwner = UUID()
     @Bindable public var controller: TunerController
+    @State private var chordQuery = ""
+    private var quick: QuickSelections { .shared }
+    private var chordChoice: ChordChoice { ChordChoice(root: selectedRoot, quality: selectedQuality) }
     @State private var selectedRoot: NoteName = .c
     @State private var selectedQuality: ChordQuality = .major
     @State private var voicings: [ChordVoicing] = []
@@ -61,11 +65,15 @@ public struct ChordPracticeView: View {
             }
             #endif
         }
-        .task { await controller.start() }
+        .task { await controller.requestCapture(for: captureOwner, workload: .chord) }
         .task(id: searchKey) { await searchShapes() }
+        .onChange(of: chordChoice) { _, choice in quick.remember(chord: choice) }
         .onChange(of: selectedIndex) { _, _ in selectShape() }
         .modifier(StringCheckObserver(controller: controller, onReading: updateStringCheck))
-        .onDisappear { controller.practiceTarget = nil }
+        .onDisappear {
+            controller.practiceTarget = nil
+            controller.releaseCapture(for: captureOwner)
+        }
     }
 
     #if os(macOS)
@@ -127,7 +135,17 @@ public struct ChordPracticeView: View {
             }
             Spacer()
             if !controller.isRunning {
-                Button("Listen") { Task { await controller.start() } }.buttonStyle(.borderedProminent)
+                Button("Listen") { Task { await controller.requestCapture(for: captureOwner, workload: .chord) } }.buttonStyle(.borderedProminent)
+            }
+        }
+    }
+
+    private func chordButtons(_ choices: [ChordChoice]) -> some View {
+        ForEach(choices) { choice in
+            Button(choice.name) {
+                selectedRoot = choice.root
+                selectedQuality = choice.quality
+                quick.remember(chord: choice)
             }
         }
     }
@@ -135,6 +153,27 @@ public struct ChordPracticeView: View {
     private var chordPicker: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Choose a chord").tunerSectionTitle()
+            HStack {
+                TextField("Search chord names", text: $chordQuery)
+                Menu("Quick chords") {
+                    Section("Favorites") { chordButtons(quick.favoriteChords) }
+                    Section("Recent") { chordButtons(quick.recentChords) }
+                }
+                Button(quick.favoriteChords.contains(chordChoice) ? "Unfavorite" : "Favorite") {
+                    quick.toggleFavorite(chord: chordChoice)
+                }
+            }
+            if !chordQuery.trimmingCharacters(in: .whitespaces).isEmpty {
+                let search = chordQuery.replacingOccurrences(of: "#", with: "♯").replacingOccurrences(of: "b", with: "♭")
+                let matches = NoteName.allCases.flatMap { root in
+                    ChordQuality.allCases.map { ChordChoice(root: root, quality: $0) }
+                }.filter { choice in
+                    choice.name.localizedCaseInsensitiveContains(search) ||
+                    (choice.root.flatName + choice.quality.symbol).localizedCaseInsensitiveContains(search)
+                }
+                if matches.isEmpty { Text("No matching chords").foregroundStyle(.secondary) }
+                else { Menu("Search results") { chordButtons(Array(matches.prefix(30))) } }
+            }
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack {
                     ForEach(NoteName.allCases, id: \.self) { root in

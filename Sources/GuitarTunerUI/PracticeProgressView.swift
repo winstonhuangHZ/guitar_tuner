@@ -4,7 +4,9 @@ import SwiftUI
 /// Progress page: the progression trainer and what the tuning history says about each
 /// string.
 public struct PracticeProgressView: View {
+    @State private var captureOwner = UUID()
     @Bindable public var controller: TunerController
+    @State private var showsBuilder = false
     @State private var showsHistory = false
 
     public init(controller: TunerController) {
@@ -40,11 +42,17 @@ public struct PracticeProgressView: View {
             }
             #endif
         }
+        .sheet(isPresented: $showsBuilder) { ProgressionBuilderView(controller: controller) }
         .task {
-            if !controller.isRunning {
-                await controller.start()
-            }
+            await controller.requestCapture(for: captureOwner, workload: .chord)
             controller.refreshHistorySummary()
+        }
+        .onDisappear {
+            if controller.isProgressionRunning {
+                controller.stopProgression()
+                controller.stopMetronome()
+            }
+            controller.releaseCapture(for: captureOwner)
         }
     }
 
@@ -110,6 +118,9 @@ public struct PracticeProgressView: View {
                     }
                 )
             ) {
+                if let custom = controller.customProgression {
+                    Text(custom.name).tag(custom.id.uuidString)
+                }
                 ForEach(ProgressionTemplate.all) { template in
                     Text("\(template.name) — \(template.detail)").tag(template.id)
                 }
@@ -117,7 +128,9 @@ public struct PracticeProgressView: View {
             .pickerStyle(.menu)
             .labelsHidden()
 
-            keyPicker
+            if controller.customProgression == nil { keyPicker }
+            else { Text(controller.progression.name).font(.headline) }
+            Button("Build a progression") { showsBuilder = true }
 
             // Chord chips with the result of the last run.
             ScrollView(.horizontal, showsIndicators: false) {

@@ -90,7 +90,7 @@ public struct AppView: View {
         .tint(TunerTheme.accent)
         .sheet(isPresented: $showsSettings) {
             SettingsView(controller: controller)
-                .preferredColorScheme(.light)
+
         }
         #endif
     }

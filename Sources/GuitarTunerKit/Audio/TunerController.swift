@@ -90,6 +90,7 @@ public final class TunerController {
     /// FFT display data for the spectrum view (updated at 10 Hz).
     public private(set) var spectrum: SpectrumSnapshot = .empty
     /// Twelve-bin pitch-class profile, and what it looks like as a chord (10 Hz).
+    public private(set) var chromaFrame = 0
     public private(set) var chroma: ChromaProfile = .silent
     public private(set) var chordDetection: ChordDetection = .none
     /// Last target the tuner locked onto; kept so the display does not blank out the
@@ -121,6 +122,8 @@ public final class TunerController {
     public internal(set) var lastBeat: MetronomeBeat?
     public internal(set) var progression: Progression = ProgressionTemplate.popFour.resolve(in: .cMajor)
     /// Key the progression is played in; its shapes are generated from this.
+    public internal(set) var customProgression: CustomProgression?
+    var progressionCountInBeats = 0
     public internal(set) var progressionKey: ProgressionKey = .cMajor
     public internal(set) var progressionUpdate: ProgressionTrainer.BeatUpdate?
     public internal(set) var isProgressionRunning = false
@@ -359,6 +362,97 @@ public final class TunerController {
 
     // MARK: - Lifecycle
 
+    private var learningPlaybackID: UUID?
+    private var captureGeneration = UUID()
+    public enum CaptureWorkload: Sendable {
+        case pitch, spectrum, chord
+    }
+
+    private var captureOwners: [UUID: CaptureWorkload] = [:]
+
+    public func requestCapture(for owner: UUID, workload: CaptureWorkload = .pitch) async {
+        guard !Task.isCancelled else { return }
+        captureOwners[owner] = workload
+        updateCaptureWorkload()
+        await start()
+    }
+
+    public func releaseCapture(for owner: UUID) {
+        guard captureOwners.removeValue(forKey: owner) != nil else { return }
+        if captureOwners.isEmpty { stop() }
+        else { updateCaptureWorkload() }
+    }
+
+    private func updateCaptureWorkload() {
+        pipeline.setWorkload(spectrum: captureOwners.values.contains(.spectrum),
+                             chroma: captureOwners.values.contains(.chord))
+    }
+
+    public func stopLearningAudio() {
+        guard learningPlaybackID != nil else { return }
+        learningPlaybackID = nil
+        playback.stopTone()
+        #if canImport(AVFoundation)
+        if !isRunning && !isMetronomeRunning {
+            engine.stop()
+            #if os(iOS)
+            deactivateAudioSession()
+            #endif
+        }
+        #endif
+    }
+
+    public func playLearningAudio(_ question: LearningQuestion, volume: Double) async throws {
+        #if canImport(AVFoundation)
+        guard !isMetronomeRunning else { throw TunerError.engineFailed("Stop the metronome before playing a training reference.") }
+        let id = UUID()
+        learningPlaybackID = id
+        playback.stopTone()
+        let rate = outputSampleRate
+        let reference = referencePitch
+        let samples = await Self.renderLearningAudio(question, rate: rate, reference: reference, volume: volume)
+        guard !Task.isCancelled, learningPlaybackID == id, !samples.isEmpty else { return }
+        do {
+            try startPlaybackEngine()
+            playback.playTone(samples)
+        } catch {
+            stopLearningAudio()
+            throw error
+        }
+        #else
+        throw TunerError.noInputAvailable
+        #endif
+    }
+
+    func startPlaybackEngine() throws {
+        #if canImport(AVFoundation)
+        guard !engine.isRunning else { return }
+        #if os(iOS)
+        let session = AVAudioSession.sharedInstance()
+        try session.setCategory(.playback)
+        try session.setActive(true)
+        #endif
+        playback.attach(to: engine, sampleRate: outputSampleRate)
+        try engine.start()
+        #else
+        throw TunerError.noInputAvailable
+        #endif
+    }
+
+    private nonisolated static func renderLearningAudio(
+        _ question: LearningQuestion, rate: Double, reference: Double, volume: Double
+    ) async -> [Float] {
+        question.audio.flatMap { notes in
+            let frequencies = notes.map { NoteMath.frequency(midiNumber: $0, referencePitch: reference) }
+            let duration = question.beatSeconds
+            let samples = ToneSynthesizer.chord(frequencies: frequencies, duration: duration, sampleRate: rate)
+            let peak = samples.reduce(Float.zero) { max($0, abs($1)) }
+            guard peak > 0 else { return samples }
+            let gain = Float(min(1, max(0, volume))) * 0.8 / peak
+            return samples.map { $0 * gain }
+        }
+    }
+
     public func toggle() async {
         if isRunning {
             stop()
@@ -371,6 +465,9 @@ public final class TunerController {
         // Nothing to do while a start (including its permission request) is already in
         // flight — the request now has a deadline, so this cannot hang for long.
         guard !isRunning, status != .requestingPermission else { return }
+        if captureOwners.isEmpty { pipeline.setWorkload(spectrum: true, chroma: true) }
+        let generation = UUID()
+        captureGeneration = generation
         status = .requestingPermission
         hasAudioFrames = false
         audioDiagnostic = nil
@@ -379,6 +476,7 @@ public final class TunerController {
         self.permission = permission
         TunerLog.trace("microphone permission: \(permission)")
 
+        guard captureGeneration == generation else { return }
         if permission == .denied {
             status = .permissionDenied
             return
@@ -402,11 +500,21 @@ public final class TunerController {
     }
 
     public func stop() {
+        captureGeneration = UUID()
         watchdogTask?.cancel()
         watchdogTask = nil
         pipeline.stop()
         stopEngine()
         status = .idle
+        if isMetronomeRunning && !isProgressionRunning {
+            do {
+                try startPlaybackEngine()
+                playback.startMetronome(pattern: metronomePattern, tempo: metronomeTempo,
+                                         accents: metronomeAccentsEnabled, volume: metronomeVolume)
+            } catch {
+                stopMetronome()
+            }
+        }
         apply(reading: .idle)
         history.removeAll(keepingCapacity: true)
         spectrum = .empty
@@ -448,6 +556,7 @@ public final class TunerController {
         guard selection != storedSelection else { return }
         let presetChanged = selection.preset != storedSelection.preset
         if presetChanged {
+            QuickSelections.shared.remember(tuning: selection.preset)
             previousTuning = storedSelection.preset
             tunerSettings.previousPreset = previousTuning
             completedStringIDs.removeAll()
@@ -523,7 +632,9 @@ public final class TunerController {
 
     /// A chroma frame arrived: identify the chord and score it against the practice target.
     private func apply(chroma newChroma: ChromaProfile) {
+        guard isRunning else { return }
         chroma = newChroma
+        chromaFrame &+= 1
         chordDetection = newChroma.isSilent ? .none : Self.chordDetector.detect(newChroma)
         if isProgressionRunning {
             trainer.ingest(chroma: newChroma, at: Date.timeIntervalSinceReferenceDate)

@@ -13,6 +13,8 @@ public struct TunerView: View {
     @Environment(\.scenePhase) private var scenePhase
     /// Set when the app is backgrounded while listening, so the engine can be released
     /// (microphone indicator off, no idle capture) and brought back on return.
+    @State private var captureOwner = UUID()
+    @State private var wantsCapture = true
     @State private var resumeWhenActive = false
     @State private var showsSignalDetails = false
 
@@ -42,7 +44,7 @@ public struct TunerView: View {
                         .font(.caption)
                         .tunerCard()
                     }
-                    TunerPrimaryButton(controller: controller)
+                    TunerPrimaryButton(controller: controller, wantsCapture: $wantsCapture, owner: captureOwner)
                     StringPickerView(
                         preset: controller.preset,
                         selection: controller.stringSelection,
@@ -87,24 +89,25 @@ public struct TunerView: View {
                 footer
             }.padding(20).frame(minWidth: 520)
         }
-        .task {
-            await controller.start()
+        .task(id: wantsCapture) {
+            if wantsCapture { await controller.requestCapture(for: captureOwner, workload: .spectrum) }
+            else { controller.releaseCapture(for: captureOwner) }
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .background:
-                resumeWhenActive = controller.isRunning
-                controller.stop()
+                resumeWhenActive = wantsCapture
+                controller.releaseCapture(for: captureOwner)
             case .active:
                 guard resumeWhenActive else { return }
                 resumeWhenActive = false
-                Task { await controller.start() }
+                Task { await controller.requestCapture(for: captureOwner, workload: .spectrum) }
             default:
                 break
             }
         }
         .onDisappear {
-            controller.stop()
+            controller.releaseCapture(for: captureOwner)
         }
         #if os(macOS)
         .frame(minWidth: 740, minHeight: 680)
@@ -120,7 +123,7 @@ public struct TunerView: View {
             }
             if let message = statusMessage { statusBanner(message) }
             HStack(alignment: .top, spacing: 18) {
-                MacLiveTunerPanel(controller: controller)
+                MacLiveTunerPanel(controller: controller, wantsCapture: $wantsCapture, owner: captureOwner)
                     .frame(maxWidth: .infinity)
                 TunerControlsView(controller: controller).tunerCard().frame(maxWidth: .infinity)
             }
@@ -283,7 +286,7 @@ public struct TunerView: View {
                         .controlSize(.small)
                     }
                     Button("Try again") {
-                        Task { await controller.start() }
+                        Task { await controller.requestCapture(for: captureOwner, workload: .spectrum) }
                     }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.small)
@@ -318,6 +321,8 @@ private extension PitchTarget.Kind {
 #if os(macOS)
 private struct MacLiveTunerPanel: View {
     var controller: TunerController
+    @Binding var wantsCapture: Bool
+    let owner: UUID
     var body: some View {
         VStack(spacing: 12) {
             TunerLiveGauge(controller: controller).frame(maxHeight: 310)
@@ -328,7 +333,7 @@ private struct MacLiveTunerPanel: View {
                     Button("Select") { controller.stringSelection = .locked(suggestion.id) }
                 }.font(.caption)
             }
-            TunerPrimaryButton(controller: controller)
+            TunerPrimaryButton(controller: controller, wantsCapture: $wantsCapture, owner: owner)
             StringPickerView(preset: controller.preset, selection: controller.stringSelection,
                              referencePitch: controller.referencePitch,
                              detectedStringID: controller.reading.target?.kind.string?.id,
@@ -368,18 +373,26 @@ private struct TunerLiveGauge: View {
 
 private struct TunerPrimaryButton: View {
     var controller: TunerController
+    @Binding var wantsCapture: Bool
+    let owner: UUID
     var body: some View {
         Button {
-            Task { await controller.toggle() }
+            if wantsCapture && controller.isRunning {
+                wantsCapture = false
+            } else if !wantsCapture {
+                wantsCapture = true
+            } else {
+                Task { await controller.requestCapture(for: owner, workload: .spectrum) }
+            }
         } label: {
             HStack(spacing: 8) {
                 if controller.status == .requestingPermission {
                     ProgressView()
                         .controlSize(.small)
                 } else {
-                    Image(systemName: controller.isRunning ? "stop.fill" : "waveform")
+                    Image(systemName: wantsCapture && controller.isRunning ? "stop.fill" : "waveform")
                 }
-                Text(controller.isRunning ? "Stop listening" : "Start tuning")
+                Text(wantsCapture && controller.isRunning ? "Stop listening" : "Start tuning")
                     .fontWeight(.semibold)
             }
             .frame(maxWidth: .infinity)

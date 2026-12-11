@@ -4,7 +4,7 @@ import SwiftUI
 
 struct MacWorkspaceView: View {
     enum Page: String, Hashable, Identifiable {
-        case tuner, metronome, fretboard, chords, findChord, progressions, bend
+        case tuner, metronome, fretboard, chords, findChord, progressions, bend, games, ear, journal, tools
         var id: String { rawValue }
         var title: String {
             switch self {
@@ -15,6 +15,10 @@ struct MacWorkspaceView: View {
             case .findChord: "Find chord"
             case .progressions: "Progressions"
             case .bend: "Bend trainer"
+            case .games: "Games"
+            case .ear: "Ear Training"
+            case .journal: "Practice Journal"
+            case .tools: "Instrument Tools"
             }
         }
         var symbol: String {
@@ -26,6 +30,10 @@ struct MacWorkspaceView: View {
             case .findChord: "magnifyingglass"
             case .progressions: "music.note.list"
             case .bend: "chart.line.uptrend.xyaxis"
+            case .games: "gamecontroller"
+            case .ear: "ear"
+            case .journal: "book.closed"
+            case .tools: "wrench.and.screwdriver"
             }
         }
     }
@@ -57,10 +65,14 @@ struct MacWorkspaceView: View {
                         row(.fretboard)
                         row(.chords)
                         row(.findChord)
+                        row(.tools)
                     }
                     Section("Practice") {
                         row(.progressions)
                         row(.bend)
+                        row(.games)
+                        row(.ear)
+                        row(.journal)
                     }
                 }
                 .listStyle(.sidebar)
@@ -84,12 +96,16 @@ struct MacWorkspaceView: View {
                 case .findChord: ReverseChordView(controller: controller)
                 case .progressions: PracticeProgressView(controller: controller)
                 case .bend: BendTrainerView(controller: controller)
+                case .games: LearningView(controller: controller, modes: LearningMode.games).id(Page.games)
+                case .ear: LearningView(controller: controller, modes: LearningMode.earTraining).id(Page.ear)
+                case .journal: PracticeJournalView()
+                case .tools: InstrumentToolsView(controller: controller)
                 }
             }
             .frame(minWidth: 740, minHeight: 740)
         }
         .tint(TunerTheme.accent)
-        .sheet(isPresented: $showsSettings) { SettingsView(controller: controller).preferredColorScheme(.light) }
+        .sheet(isPresented: $showsSettings) { SettingsView(controller: controller) }
     }
     private func row(_ page: Page) -> some View {
         Label(page.title, systemImage: page.symbol).tag(page)

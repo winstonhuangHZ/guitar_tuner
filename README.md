@@ -401,3 +401,11 @@ Lightning 地址：`differentash6562@cake.cash`
 ![Lightning 打赏二维码](assets/lightning-support.png)
 
 [使用 Lightning 钱包打赏](lightning:lnurl1dp68gurn8ghj7cmpddjjucmpwd5z7tnhv4kxctttdehhwm30d3h82unvwqhkg6txvejhyetww3shx6pkx5mrysx58r5)
+
+### Practice 与快捷调音
+
+- **Games / Ear Training** 提供指法、听辨、指板及实验性的麦克风练习。题目在本地生成。听力重播不需要麦克风权限。Chord Switching 显示从提示到检测确认的用时。
+- **Practice Journal** 可保存、复习和导出练习摘要，也可关闭记录。应用不保存原始麦克风录音。
+- **Progressions → Build a progression** 可创建、编辑和保存自定义进行，使用绝对和弦或相对于调性的罗马数字根音，并可通过 JSON 导入导出。
+- **Instrument Tools** 提供十二品音准、张力估算、变调夹换算和五度圈。绝对张力需要弦长及单位长度质量。
+- **macOS 菜单栏** 可直接开始和结束调音，或打开 Mini Tuner。默认关闭面板即释放该面板的监听需求。

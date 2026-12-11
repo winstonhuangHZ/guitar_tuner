@@ -6,6 +6,7 @@ import SwiftUI
 /// Locking a string is the reliable way to tune: the needle then only compares against
 /// that one string instead of hopping to a neighbour when the pitch drifts.
 public struct StringPickerView: View {
+    @AppStorage("leftHandedDiagrams") private var leftHanded = false
     public var preset: TuningPreset
     public var selection: StringSelection
     public var referencePitch: Double
@@ -55,7 +56,7 @@ public struct StringPickerView: View {
     @ViewBuilder
     private var chips: some View {
         chip(title: "Auto", subtitle: preset.isChromatic ? "note" : "any string", isSelected: selection == .automatic, isDetected: false, action: { onSelect(.automatic) })
-        ForEach(preset.strings) { string in
+        ForEach(leftHanded ? Array(preset.strings.reversed()) : preset.strings) { string in
             chip(title: string.noteName, subtitle: String(format: "%.1f", string.frequency(referencePitch: referencePitch)), isSelected: selection == .locked(string.id), isDetected: detectedStringID == string.id, action: { onSelect(.locked(string.id)) })
         }
     }

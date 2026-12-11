@@ -1,0 +1,192 @@
+#if os(macOS)
+import AppKit
+import GuitarTunerKit
+import GuitarTunerUI
+import SwiftUI
+
+struct CompactTunerView: View {
+    @Bindable var controller: TunerController
+    let needsStartButton: Bool
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
+    @State private var owner = UUID()
+    @State private var listening = false
+    @AppStorage("showsMenuBarPitch") private var showsMenuBarPitch = false
+    @AppStorage("pinsMiniTuner") private var pinsMiniTuner = false
+    @AppStorage("leftHandedDiagrams") private var leftHanded = false
+    private var quick: QuickSelections { .shared }
+
+    private var strings: [InstrumentString] {
+        let values = controller.preset.strings(capoFret: controller.capoFret)
+        return leftHanded ? Array(values.reversed()) : values
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Picker("Tuning", selection: $controller.preset) {
+                ForEach(TuningPreset.all + controller.customPresets) { preset in
+                    Text("\(preset.instrument) · \(preset.name)").tag(preset)
+                }
+            }
+            let shortcuts = quick.tunings(in: Array(quick.favoriteTunings + quick.recentTunings.filter { !quick.favoriteTunings.contains($0) }),
+                                          custom: controller.customPresets)
+            if !shortcuts.isEmpty {
+                Menu("Favorites & Recent") {
+                    ForEach(shortcuts) { preset in
+                        Button(preset.name) { controller.preset = preset }
+                    }
+                }
+            }
+            if controller.capoFret > 0 {
+                Text("Capo \(controller.capoFret)").font(.caption)
+            }
+
+            VStack(spacing: 4) {
+                Text(controller.reading.isHeld ? "—" : controller.reading.note?.description() ?? "—")
+                    .font(.system(size: 38, weight: .semibold, design: .monospaced))
+                Text(direction).font(.headline)
+                if let cents {
+                    Text(String(format: "%+.1f¢", cents)).monospacedDigit()
+                }
+                GeometryReader { proxy in
+                    Capsule().fill(.secondary.opacity(0.25))
+                        .overlay(alignment: .leading) {
+                            Circle()
+                                .fill(Color.accentColor)
+                                .frame(width: 8, height: 8)
+                                .offset(x: (proxy.size.width - 8) * (controller.reading.needleCents() + 50) / 100)
+                                .opacity(cents == nil ? 0 : 1)
+                        }
+                }.frame(height: 8).accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity)
+
+            Picker("Target", selection: $controller.stringSelection) {
+                Text("Auto").tag(StringSelection.automatic)
+                ForEach(strings) { string in
+                    Text(string.noteName).tag(StringSelection.locked(string.id))
+                }
+            }
+            if let message = controller.status.message, listening {
+                Text(message).font(.caption)
+                if controller.status == .permissionDenied {
+                    Button("Open Microphone Settings") {
+                        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone") {
+                            NSWorkspace.shared.open(url)
+                        }
+                    }
+                }
+            }
+            HStack {
+                Button(listening && controller.isRunning ? "Stop Listening" : "Start Listening") {
+                    if listening && controller.isRunning {
+                        listening = false
+                        controller.releaseCapture(for: owner)
+                    } else {
+                        listening = true
+                        Task { await controller.requestCapture(for: owner) }
+                    }
+                }
+                Button("Reference") {
+                    let id: Int
+                    if case .locked(let stringID) = controller.stringSelection { id = stringID }
+                    else { id = controller.preset.strings.first?.id ?? 0 }
+                    controller.playReferenceTone(stringIndex: id)
+                }.disabled(controller.preset.strings.isEmpty)
+            }
+            if needsStartButton {
+                Toggle("Show pitch in menu bar", isOn: $showsMenuBarPitch)
+            } else {
+                Toggle("Keep window on top", isOn: $pinsMiniTuner)
+            }
+            Divider()
+            Button("Open Guitar Toolkit") {
+                openWindow(id: "workspace")
+                NSApp.activate(ignoringOtherApps: true)
+            }
+            Button("Settings…") {
+                openSettings()
+                NSApp.activate(ignoringOtherApps: true)
+            }
+            if needsStartButton {
+                Button("Open Mini Tuner") {
+                    openWindow(id: "mini-tuner")
+                    NSApp.activate(ignoringOtherApps: true)
+                }
+            }
+            Button("Quit Guitar Toolkit") {
+                controller.stopPlayback()
+                controller.stop()
+                NSApp.terminate(nil)
+            }.keyboardShortcut("q")
+        }
+        .padding(14)
+        .frame(width: 300)
+        .background {
+            if !needsStartButton { MiniWindowLevel(isFloating: pinsMiniTuner) }
+        }
+        .onDisappear {
+            listening = false
+            controller.releaseCapture(for: owner)
+        }
+    }
+
+    private var cents: Double? {
+        guard controller.isRunning, !controller.reading.isHeld else { return nil }
+        return controller.reading.cents
+    }
+
+    private var direction: String {
+        guard let cents else { return "No signal" }
+        if controller.reading.isInTune { return "In tune" }
+        return cents < 0 ? "Flat" : "Sharp"
+    }
+}
+
+struct MenuTunerLabel: View {
+    let controller: TunerController
+    @AppStorage("showsMenuBarPitch") private var showsPitch = false
+    @State private var title: String?
+
+    var body: some View {
+        Group {
+            if let title, showsPitch {
+                Label(title, systemImage: "tuningfork")
+            } else {
+                Image(systemName: "tuningfork").accessibilityLabel("Guitar Toolkit")
+            }
+        }
+        .task(id: showsPitch) {
+            guard showsPitch else { title = nil; return }
+            while !Task.isCancelled {
+                let reading = controller.reading
+                if controller.isRunning, !reading.isHeld, let note = reading.note, let cents = reading.cents {
+                    title = "\(note.description()) \(String(format: "%+.0f¢", cents))"
+                } else {
+                    title = nil
+                }
+                try? await Task.sleep(for: .milliseconds(250))
+            }
+        }
+    }
+}
+
+private struct MiniWindowLevel: NSViewRepresentable {
+    let isFloating: Bool
+
+    func makeNSView(context: Context) -> LevelView { LevelView() }
+    func updateNSView(_ view: LevelView, context: Context) {
+        view.level = isFloating ? .floating : .normal
+        view.window?.level = view.level
+    }
+
+    final class LevelView: NSView {
+        var level: NSWindow.Level = .normal
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            window?.level = level
+        }
+    }
+}
+#endif

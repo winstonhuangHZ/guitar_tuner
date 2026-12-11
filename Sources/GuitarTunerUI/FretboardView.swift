@@ -11,7 +11,9 @@ struct FretboardView: View {
     @State private var upperFrets = false
     private let rootColor = Color(white: 0.14)
     private let toneColor = Color(white: 0.88)
-    private let boardColor = Color.white
+    @AppStorage("leftHandedDiagrams") private var leftHanded = false
+    private let boardColor = TunerTheme.surface
+    private var displayedFrets: [Int] { leftHanded ? Array(frets.reversed()) : Array(frets) }
     private let lineColor = Color(white: 0.35)
     private var frets: ClosedRange<Int> { upperFrets ? 13...24 : 0...12 }
 
@@ -137,21 +139,21 @@ struct FretboardView: View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 Text("").frame(width: 38)
-                ForEach(Array(frets), id: \.self) { fret in
+                ForEach(displayedFrets, id: \.self) { fret in
                     Text("\(fret)").font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: fretWidth(fret), height: 28)
                 }
             }
             ForEach(Array(strings.enumerated()), id: \.offset) { index, string in
                 HStack(spacing: 0) {
                     Text(Note(midiNumber: string.midiNumber).name.sharpName).font(.caption.weight(.medium)).frame(width: 38)
-                    ForEach(Array(frets), id: \.self) { fret in
+                    ForEach(displayedFrets, id: \.self) { fret in
                         let note = Note(midiNumber: string.midiNumber + fret)
                         let interval = scale.interval(for: note, root: root)
                         ZStack {
                             if fret > 0 {
                                 Rectangle().fill(boardColor)
                                 Rectangle().fill(lineColor.opacity(0.25))
-                                    .frame(width: 2).frame(maxWidth: .infinity, alignment: .trailing)
+                                    .frame(width: 2).frame(maxWidth: .infinity, alignment: leftHanded ? .leading : .trailing)
                                 if index == strings.count / 2 && [3, 5, 7, 9, 12, 15, 17, 19, 21, 24].contains(fret) {
                                     HStack(spacing: 5) {
                                         Circle().fill(lineColor.opacity(0.25)).frame(width: 6, height: 6)
@@ -162,7 +164,7 @@ struct FretboardView: View {
                                 }
                             } else {
                                 Rectangle().fill(lineColor.opacity(0.8)).frame(width: 4)
-                                    .frame(maxWidth: .infinity, alignment: .trailing)
+                                    .frame(maxWidth: .infinity, alignment: leftHanded ? .leading : .trailing)
                             }
                             Rectangle().fill(lineColor.opacity(0.55))
                                 .frame(height: 1 + CGFloat(index) * 0.35)
@@ -175,7 +177,7 @@ struct FretboardView: View {
                                         .font(.caption.weight(.semibold))
                                         .lineLimit(1)
                                         .minimumScaleFactor(0.65)
-                                        .foregroundStyle(interval == 0 ? Color.white : rootColor)
+                                        .foregroundStyle(interval == 0 ? TunerTheme.onAccent : rootColor)
                                         .frame(width: min(32, fretWidth(fret) - 2), height: min(32, fretWidth(fret) - 2))
                                         .background(interval == 0 ? rootColor : toneColor, in: Circle())
                                         .overlay(Circle().strokeBorder(interval == 0 ? Color.clear : lineColor.opacity(0.35), lineWidth: 1))

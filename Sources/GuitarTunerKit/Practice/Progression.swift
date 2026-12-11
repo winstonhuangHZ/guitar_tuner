@@ -405,7 +405,7 @@ public struct ProgressionTrainer: Sendable {
             for frame in frames where !frame.isSilent {
                 currentSignalFrames += 1
                 let soundingCount = frame.soundingPitchClasses(above: 0.3).count
-                if soundingCount >= minimumSoundingPitchClasses {
+                if soundingCount >= min(minimumSoundingPitchClasses, step.voicing.pitchClasses.count) {
                     currentUsableFrames += 1
                 }
                 let evaluation = evaluator.evaluate(chroma: frame, target: step.voicing, detection: nil)

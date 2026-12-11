@@ -43,10 +43,14 @@ public struct TunerControlsView: View {
 
     // MARK: - Preset
 
+    private var quick: QuickSelections { .shared }
+
     private var presetSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Tuning").tunerSectionTitle()
             Menu {
+                tuningSection("Favorites", ids: quick.favoriteTunings)
+                tuningSection("Recent", ids: quick.recentTunings)
                 if !controller.customPresets.isEmpty {
                     Section("Custom") {
                         ForEach(controller.customPresets) { preset in
@@ -92,6 +96,9 @@ public struct TunerControlsView: View {
             }
             .buttonStyle(.plain)
             HStack {
+                Button(quick.favoriteTunings.contains(controller.preset.id) ? "Remove favorite" : "Favorite") {
+                    quick.toggleFavorite(tuning: controller.preset)
+                }
                 Button("New tuning") { editingPreset = nil; showingEditor = true }
                 if controller.customPresets.contains(where: { $0.id == controller.preset.id }) {
                     Button("Edit") { editingPreset = controller.preset; showingEditor = true }
@@ -101,6 +108,18 @@ public struct TunerControlsView: View {
         }
         .sheet(isPresented: $showingEditor) {
             CustomTuningEditor(controller: controller, preset: editingPreset)
+        }
+    }
+
+    @ViewBuilder
+    private func tuningSection(_ title: String, ids: [String]) -> some View {
+        let presets = quick.tunings(in: ids, custom: controller.customPresets)
+        if !presets.isEmpty {
+            Section(title) {
+                ForEach(presets) { preset in
+                    Button(preset.name) { controller.preset = preset }
+                }
+            }
         }
     }
 

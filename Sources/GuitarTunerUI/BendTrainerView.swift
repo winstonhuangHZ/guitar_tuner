@@ -2,6 +2,7 @@ import GuitarTunerKit
 import SwiftUI
 
 struct BendTrainerView: View {
+    @State private var captureOwner = UUID()
     @Bindable var controller: TunerController
     private var session: BendSession { controller.bendSession }
     private var baseName: String {
@@ -67,13 +68,16 @@ struct BendTrainerView: View {
                             .font(.caption).foregroundStyle(.secondary)
                     }.tunerCard()
                     if let message = controller.status.message { Text(message).foregroundStyle(TunerTheme.sharp) }
-                    if !controller.isRunning { Button("Start listening") { Task { await controller.start() } }.buttonStyle(.borderedProminent) }
+                    if !controller.isRunning { Button("Start listening") { Task { await controller.requestCapture(for: captureOwner) } }.buttonStyle(.borderedProminent) }
                 }.padding(20).frame(maxWidth: 640).frame(maxWidth: .infinity)
             }
             #endif
         }
-        .task { await controller.start() }
-        .onDisappear { controller.saveBendSession() }
+        .task { await controller.requestCapture(for: captureOwner) }
+        .onDisappear {
+            controller.saveBendSession()
+            controller.releaseCapture(for: captureOwner)
+        }
         .onChange(of: controller.reading) { _, reading in
             let valid = !reading.isHeld && reading.clarity >= 0.55 && reading.rms >= reading.gate
             let previous = session.phase
@@ -107,7 +111,7 @@ struct BendTrainerView: View {
                     Text(statusText).font(.callout).foregroundStyle(.secondary)
                     Text("Hold within ±10¢ for 0.5 seconds, then release.").font(.caption).foregroundStyle(.secondary)
                     if let message = controller.status.message { Text(message).font(.caption).foregroundStyle(TunerTheme.sharp) }
-                    if !controller.isRunning { Button("Start listening") { Task { await controller.start() } } }
+                    if !controller.isRunning { Button("Start listening") { Task { await controller.requestCapture(for: captureOwner) } } }
                 }.tunerCard().frame(maxWidth: .infinity)
                 VStack(alignment: .leading, spacing: 14) {
                     HStack {

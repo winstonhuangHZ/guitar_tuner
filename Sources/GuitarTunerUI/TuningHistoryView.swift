@@ -30,7 +30,7 @@ public struct TuningHistoryView: View {
             var axis = Path()
             axis.move(to: CGPoint(x: 0, y: midY))
             axis.addLine(to: CGPoint(x: size.width, y: midY))
-            context.stroke(axis, with: .color(Color.black.opacity(0.15)), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+            context.stroke(axis, with: .color(Color.primary.opacity(0.15)), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
 
             guard samples.count > 1 else { return }
 

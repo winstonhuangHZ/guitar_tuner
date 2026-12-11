@@ -1,36 +1,62 @@
 import GuitarTunerKit
 import SwiftUI
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
 
 /// A neutral, high-contrast palette for the toolkit.
-/// The app currently uses a light appearance across its shared interfaces.
+
 public enum TunerTheme {
+    private static func adaptive(light: Double, dark: Double) -> Color {
+        #if os(macOS)
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            return NSColor(white: isDark ? dark : light, alpha: 1)
+        })
+        #else
+        Color(uiColor: UIColor { traits in
+            UIColor(white: traits.userInterfaceStyle == .dark ? dark : light, alpha: 1)
+        })
+        #endif
+    }
+
+    public static func preferredScheme(_ preference: String) -> ColorScheme? {
+        switch preference {
+        case "light": .light
+        case "dark": .dark
+        default: nil
+        }
+    }
+
     // MARK: Accents
 
     /// Too low.
-    public static let flat = Color(white: 0.32)
+    public static let flat = adaptive(light: 0.32, dark: 0.72)
     /// Too high.
-    public static let sharp = Color(white: 0.42)
+    public static let sharp = adaptive(light: 0.42, dark: 0.80)
     /// In tune.
-    public static let inTune = Color(white: 0.22)
+    public static let inTune = adaptive(light: 0.22, dark: 0.88)
     /// No signal.
-    public static let idle = Color(white: 0.62)
-    public static let accent = Color(white: 0.18)
+    public static let idle = adaptive(light: 0.62, dark: 0.56)
+    public static let accent = adaptive(light: 0.18, dark: 0.85)
 
     // MARK: Surfaces
 
     /// Page background: white with the faintest grey so white cards still read as cards.
-    public static let canvas = Color(white: 0.975)
-    public static let surface = Color.white
+    public static let canvas = adaptive(light: 0.975, dark: 0.09)
+    public static let surface = adaptive(light: 1, dark: 0.15)
     /// Unfilled meter / gauge track.
-    public static let track = Color.black.opacity(0.07)
+    public static let track = Color.primary.opacity(0.07)
     /// Card and control outlines.
-    public static let hairline = Color.black.opacity(0.08)
+    public static let hairline = Color.primary.opacity(0.08)
     /// Inset areas (spectrum, history, chips).
-    public static let subtleFill = Color.black.opacity(0.035)
+    public static let subtleFill = Color.primary.opacity(0.035)
     /// Text on top of `accent`.
-    public static let onAccent = Color.white
+    public static let onAccent = adaptive(light: 1, dark: 0.08)
     /// Text and marks drawn directly on the page.
-    public static let onCanvas = Color.black
+    public static let onCanvas = Color.primary
 
     public static func color(for direction: TunerReading.Direction) -> Color {
         switch direction {

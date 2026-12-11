@@ -3,15 +3,18 @@ import SwiftUI
 
 struct PracticeToolsView: View {
     @Bindable var controller: TunerController
-    @State private var bend = false
+
     var body: some View {
-        VStack(spacing: 0) {
-            Picker("Practice tool", selection: $bend) {
-                Text("Progressions").tag(false)
-                Text("Bend trainer").tag(true)
-            }.pickerStyle(.segmented).frame(maxWidth: 360).padding(8)
-            if bend { BendTrainerView(controller: controller) }
-            else { PracticeProgressView(controller: controller) }
-        }.background(TunerTheme.canvas)
+        NavigationStack {
+            List {
+                NavigationLink("Games") { LearningView(controller: controller, modes: LearningMode.games) }
+                NavigationLink("Ear Training") { LearningView(controller: controller, modes: LearningMode.earTraining) }
+                NavigationLink("Progressions") { PracticeProgressView(controller: controller) }
+                NavigationLink("Bend Trainer") { BendTrainerView(controller: controller) }
+                NavigationLink("Instrument Tools") { InstrumentToolsView(controller: controller) }
+                NavigationLink("Practice Journal") { PracticeJournalView() }
+            }
+            .navigationTitle("Practice")
+        }
     }
 }

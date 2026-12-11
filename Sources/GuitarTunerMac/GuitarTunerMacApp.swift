@@ -15,13 +15,14 @@ final class GuitarTunerAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        true
+        false
     }
 }
 #endif
 
 @main
 struct GuitarTunerMacApp: App {
+    @AppStorage("toolkitAppearance") private var appearance = "system"
     @State private var controller = TunerController()
 
     #if os(macOS)
@@ -29,16 +30,34 @@ struct GuitarTunerMacApp: App {
     #endif
 
     var body: some Scene {
-        WindowGroup("Guitar Toolkit") {
-            AppView(controller: controller)
-                .preferredColorScheme(.light)
-        }
         #if os(macOS)
+        Window("Guitar Toolkit", id: "workspace") {
+            AppView(controller: controller)
+                .preferredColorScheme(TunerTheme.preferredScheme(appearance))
+        }
         .defaultSize(width: 1020, height: 800)
         .windowResizability(.contentMinSize)
         .commands {
             CommandGroup(replacing: .newItem) {}
         }
+        MenuBarExtra {
+            CompactTunerView(controller: controller, needsStartButton: true)
+        } label: {
+            MenuTunerLabel(controller: controller)
+        }
+        .menuBarExtraStyle(.window)
+
+        Window("Mini Tuner", id: "mini-tuner") {
+            CompactTunerView(controller: controller, needsStartButton: false)
+        }
+        .windowResizability(.contentSize)
+
+        Settings {
+            SettingsView(controller: controller)
+                .preferredColorScheme(TunerTheme.preferredScheme(appearance))
+        }
+        #else
+        WindowGroup { AppView(controller: controller) }
         #endif
     }
 }

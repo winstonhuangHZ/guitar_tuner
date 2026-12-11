@@ -6,12 +6,13 @@ import SwiftUI
 /// app itself only has to own the controller and hand it to the shared UI.
 @main
 struct GuitarTuneriOSApp: App {
+    @AppStorage("toolkitAppearance") private var appearance = "system"
     @State private var controller = TunerController()
 
     var body: some Scene {
         WindowGroup {
             AppView(controller: controller)
-                .preferredColorScheme(.light)
+                .preferredColorScheme(TunerTheme.preferredScheme(appearance))
         }
     }
 }

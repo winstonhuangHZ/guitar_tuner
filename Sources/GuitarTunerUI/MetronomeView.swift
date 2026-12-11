@@ -37,13 +37,7 @@ public struct MetronomeView: View {
             }
             #endif
         }
-        .task {
-            // The metronome plays through the same graph as the tuner, so make sure it is
-            // up before the first click is due.
-            if !controller.isRunning {
-                await controller.start()
-            }
-        }
+
     }
 
     private var header: some View {

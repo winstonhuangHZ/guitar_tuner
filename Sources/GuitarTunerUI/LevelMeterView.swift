@@ -58,7 +58,7 @@ public struct LevelMeterView: View {
 
                     // RMS gate marker.
                     RoundedRectangle(cornerRadius: 1)
-                        .fill(Color.black.opacity(0.5))
+                        .fill(Color.primary.opacity(0.5))
                         .frame(width: 2, height: 16)
                         .offset(x: gatePosition * width - 1)
                 }

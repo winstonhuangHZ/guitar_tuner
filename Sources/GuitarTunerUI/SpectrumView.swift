@@ -52,13 +52,13 @@ public struct SpectrumView: View {
         var baseline = Path()
         baseline.move(to: CGPoint(x: 0, y: barHeight))
         baseline.addLine(to: CGPoint(x: size.width, y: barHeight))
-        context.stroke(baseline, with: .color(Color.black.opacity(0.10)), lineWidth: 1)
+        context.stroke(baseline, with: .color(Color.primary.opacity(0.10)), lineWidth: 1)
 
         guard !levels.isEmpty else {
             context.draw(
                 Text(placeholder)
                     .font(.caption)
-                    .foregroundStyle(Color.black.opacity(0.30)),
+                    .foregroundStyle(Color.primary.opacity(0.30)),
                 at: CGPoint(x: size.width / 2, y: barHeight / 2),
                 anchor: .center
             )
@@ -119,7 +119,7 @@ public struct SpectrumView: View {
             } else {
                 context.stroke(
                     marker,
-                    with: .color(Color.black.opacity(0.15)),
+                    with: .color(Color.primary.opacity(0.15)),
                     style: StrokeStyle(lineWidth: 1, dash: [2, 3])
                 )
             }
@@ -134,7 +134,7 @@ public struct SpectrumView: View {
             var tick = Path()
             tick.move(to: CGPoint(x: x, y: barHeight))
             tick.addLine(to: CGPoint(x: x, y: barHeight + 4))
-            context.stroke(tick, with: .color(Color.black.opacity(0.20)), lineWidth: 1)
+            context.stroke(tick, with: .color(Color.primary.opacity(0.20)), lineWidth: 1)
 
             let text = frequency >= 1000
                 ? "\(Int(frequency / 1000))k"
@@ -142,7 +142,7 @@ public struct SpectrumView: View {
             context.draw(
                 Text(text)
                     .font(.system(size: 8, design: .rounded))
-                    .foregroundStyle(Color.black.opacity(0.42)),
+                    .foregroundStyle(Color.primary.opacity(0.42)),
                 at: CGPoint(x: min(max(x, 8), size.width - 8), y: barHeight + 10),
                 anchor: .center
             )

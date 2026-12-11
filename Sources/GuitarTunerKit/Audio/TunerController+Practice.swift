@@ -42,11 +42,7 @@ public extension TunerController {
         // main actor so the UI does not hitch when a button is tapped.
         Task { [weak self] in
             guard let self else { return }
-            // The player node only exists once the engine has been built, so starting a
-            // tone has to bring the engine up first — otherwise the tap on "play" would
-            // silently do nothing.
-            if !self.isRunning { await self.start() }
-            guard self.isRunning else { return }
+            guard !self.isMetronomeRunning, (try? self.startPlaybackEngine()) != nil else { return }
             let samples = await Self.synthesizeTone(frequency: frequency, sampleRate: rate)
             guard !samples.isEmpty else { return }
             self.playback.playTone(samples)
@@ -65,8 +61,7 @@ public extension TunerController {
         let rate = outputSampleRate
         Task { [weak self] in
             guard let self else { return }
-            if !self.isRunning { await self.start() }
-            guard self.isRunning else { return }
+            guard !self.isMetronomeRunning, (try? self.startPlaybackEngine()) != nil else { return }
             let samples = await Self.synthesizeChord(frequencies: frequencies, sampleRate: rate)
             guard !samples.isEmpty else { return }
             self.playback.playTone(samples)
@@ -88,8 +83,7 @@ public extension TunerController {
 
         Task { [weak self] in
             guard let self else { return }
-            if !self.isRunning { await self.start() }
-            guard self.isRunning else { return }
+            guard !self.isMetronomeRunning, (try? self.startPlaybackEngine()) != nil else { return }
             let samples = await Self.synthesizeProgression(steps: steps, sampleRate: rate)
             guard !samples.isEmpty else { return }
             self.playback.playTone(samples)
@@ -148,8 +142,8 @@ public extension TunerController {
     /// Brings the engine up first: the metronome plays through the same graph, and without
     /// it there is no player node to schedule clicks on.
     func startMetronomeWhenReady() async {
-        if !isRunning { await start() }
-        guard isRunning else { return }
+        stopLearningAudio()
+        guard (try? startPlaybackEngine()) != nil else { return }
 
         tunerSettings.metronomePatternID = metronomePattern.id
         tunerSettings.metronomeTempo = metronomeTempo
@@ -157,7 +151,6 @@ public extension TunerController {
         tunerSettings.metronomeVolume = metronomeVolume
         scheduleSettingsSave()
 
-        ensureEngineForPlayback()
         playback.startMetronome(
             pattern: metronomePattern,
             tempo: metronomeTempo,
@@ -212,8 +205,22 @@ public extension TunerController {
 
     // MARK: - Progression practice
 
+    func useCustomProgression(_ custom: CustomProgression, resolved: Progression) {
+        stopProgression()
+        stopMetronome()
+        capoFret = custom.capo
+        customProgression = custom
+        progressionKey = resolved.key
+        if let pattern = MetronomePattern.all.first(where: { $0.id == custom.meterID }) {
+            setMetronomePattern(pattern)
+        }
+        setMetronomeTempo(custom.tempo)
+        setProgression(resolved)
+    }
+
     func setProgression(_ newProgression: Progression) {
-        guard newProgression.id != progression.id else { return }
+        if newProgression.templateID != customProgression?.id.uuidString { customProgression = nil }
+        guard newProgression != progression else { return }
         progressionRunToken &+= 1
         progression = newProgression
         trainer.update(progression: newProgression)
@@ -228,7 +235,7 @@ public extension TunerController {
 
     /// Switches the key and rebuilds the progression's shapes.
     func setProgressionKey(_ key: ProgressionKey) {
-        guard key != progressionKey else { return }
+        guard customProgression == nil, key != progressionKey else { return }
         progressionKey = key
         let template = ProgressionTemplate.template(id: progression.templateID) ?? .popFour
         setProgression(template.resolve(in: key))
@@ -236,13 +243,29 @@ public extension TunerController {
 
     /// Starts listening for the progression, with the metronome keeping time.
     func startProgression() {
+        guard isRunning else { return }
         progressionRunToken &+= 1
+        let token = progressionRunToken
         Task {
-            trainer.reset()
+            guard token == progressionRunToken else { return }
+            var scoringProgression = progression
+            scoringProgression.steps = progression.steps.map { step in
+                var adjusted = step
+                let source = step.voicing
+                let tuning = TuningPreset(id: source.tuning.id, name: source.tuning.name,
+                                          instrument: source.tuning.instrument,
+                                          strings: source.tuning.strings(capoFret: capoFret))
+                adjusted.voicing = ChordVoicing(id: source.id,
+                    root: InstrumentCalculations.transpose(source.root, by: capoFret),
+                    quality: source.quality, tuning: tuning, frets: source.frets, baseFret: source.baseFret)
+                return adjusted
+            }
+            trainer.update(progression: scoringProgression)
+            progressionCountInBeats = (customProgression?.countIn ?? 0) * metronomePattern.beats
             progressionUpdate = nil
             isProgressionRunning = true
             setMetronomeTempo(progression.defaultTempo)
-            if !isMetronomeRunning {
+            if isRunning && !isMetronomeRunning {
                 await startMetronomeWhenReady()
             }
         }
@@ -262,9 +285,14 @@ public extension TunerController {
     /// Called on every metronome beat.
     func advanceProgressionIfNeeded() {
         guard isProgressionRunning else { return }
+        if progressionCountInBeats > 0 {
+            progressionCountInBeats -= 1
+            return
+        }
+        if trainer.isFinished && customProgression?.loops == true { trainer.reset() }
         let update = trainer.onBeat(at: Date.timeIntervalSinceReferenceDate)
         progressionUpdate = update
-        if update?.isFinished == true {
+        if update?.isFinished == true && customProgression?.loops != true {
             isProgressionRunning = false
             playback.stopMetronome()
             isMetronomeRunning = false
@@ -320,11 +348,6 @@ public extension TunerController {
     var outputSampleRate: Double {
         let hardware = engine.mainMixerNode.outputFormat(forBus: 0).sampleRate
         return hardware > 0 ? hardware : 48_000
-    }
-
-    func ensureEngineForPlayback() {
-        guard !isRunning, status != .requestingPermission else { return }
-        Task { await start() }
     }
 
     func applyInputDevice() {

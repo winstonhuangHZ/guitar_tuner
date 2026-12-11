@@ -1,0 +1,65 @@
+import Foundation
+import GuitarTunerKit
+
+func runLearningChecks(_ runner: CheckRunner) {
+    runner.group("Learning questions")
+    for mode in LearningMode.allCases {
+        let first = LearningQuestions.make(mode: mode, difficulty: .beginner, count: 10,
+                                           tuning: .dropD, capo: 2, seed: 42)
+        let repeatRun = LearningQuestions.make(mode: mode, difficulty: .beginner, count: 10,
+                                               tuning: .dropD, capo: 2, seed: 42)
+        runner.equal(first, repeatRun, "\(mode) is deterministic")
+        runner.equal(first.count, 10, "\(mode) generates a full session")
+        for question in first {
+            if !mode.usesMicrophone {
+                runner.expect(question.choices.indices.contains(question.correct), "answer index is playable")
+                runner.equal(Set(question.choices).count, question.choices.count, "choice names are distinct")
+            }
+            if let diagram = question.diagram {
+                runner.equal(diagram.tuning.strings.map(\.midiNumber), TuningPreset.dropD.strings.map(\.midiNumber),
+                             "diagram uses the selected tuning")
+                runner.equal(diagram.pitchClasses, diagram.chordPitchClasses, "diagram sounds as its chord")
+            }
+            if mode == .shape {
+                runner.equal(Set(question.shapes.map(\.pitchClasses)).count, 4, "no equivalent shapes in options")
+            }
+        }
+    }
+
+    let intervals = LearningQuestions.make(mode: .interval, difficulty: .beginner, count: 20,
+                                          tuning: .standardGuitar, intervalStyle: 1, seed: 7)
+    for question in intervals {
+        runner.expect(question.audio[0][0] > question.audio[1][0], "descending interval order")
+    }
+    let deviations = LearningQuestions.make(mode: .sharpFlat, difficulty: .advanced, count: 20,
+                                            tuning: .standardGuitar, seed: 7)
+    for question in deviations {
+        let cents = (question.audio[1][0] - question.audio[0][0]) * 100
+        runner.near(abs(cents), 5, accuracy: 0.000001, "advanced sharp/flat offset")
+        runner.equal(question.choices[question.correct], cents > 0 ? "Sharp" : "Flat", "sharp/flat direction")
+    }
+    let switching = LearningQuestions.make(mode: .switching, difficulty: .beginner, count: 5,
+                                          tuning: .standardGuitar, seed: 7).map(\.explanation)
+    runner.equal(Set(switching).count, 2, "switching uses two chords")
+    runner.equal(Array(switching.prefix(3)), [switching[0], switching[1], switching[0]], "switching alternates")
+    runner.expect(LearningQuestions.make(mode: .shape, difficulty: .beginner, count: 10,
+                                         tuning: .chromatic, seed: 4).isEmpty, "no unplayable chromatic shapes")
+
+    runner.group("Instrument tools")
+    runner.near(InstrumentCalculations.intonationCents(open: 110, fretted: 220) ?? .nan, 0, accuracy: 1e-9, "pure octave")
+    runner.isNil(InstrumentCalculations.intonationCents(open: 0, fretted: 440), "reject zero open frequency")
+    runner.near(InstrumentCalculations.tensionRatio(semitones: 12), 4, accuracy: 1e-9, "octave increases tension fourfold")
+    runner.near(InstrumentCalculations.tensionNewtons(massPerMeter: 0.001, scaleMeters: 0.5, hertz: 100) ?? .nan,
+                10, accuracy: 1e-9, "absolute tension in newtons")
+    runner.equal(InstrumentCalculations.transpose(.c, by: -1), .b, "negative capo offset wraps")
+    runner.equal(FifthsKey.all.first?.scale, ["C♭", "D♭", "E♭", "F♭", "G♭", "A♭", "B♭"], "C-flat spelling")
+    runner.equal(FifthsKey.all.last?.scale, ["C♯", "D♯", "E♯", "F♯", "G♯", "A♯", "B♯"], "C-sharp spelling")
+
+    var builder = CustomProgression()
+    builder.name = "Power chord"
+    builder.chords[0].root = .e
+    builder.chords[0].quality = .power
+    let resolved = try? builder.resolve(tuning: .standardGuitar)
+    runner.equal(resolved?.steps.first?.voicing.pitchClasses.count, 2, "power chord has two pitch classes")
+    runner.isNil(try? builder.resolve(tuning: .chromatic), "no silent substitution for an unplayable chord")
+}

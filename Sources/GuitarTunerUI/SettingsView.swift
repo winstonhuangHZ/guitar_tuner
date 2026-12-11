@@ -6,6 +6,8 @@ public struct SettingsView: View {
     @Bindable public var controller: TunerController
     @Environment(\.dismiss) private var dismiss
     @State private var settingsSection = 0
+    @AppStorage("leftHandedDiagrams") private var leftHanded = false
+    @AppStorage("toolkitAppearance") private var appearance = "system"
 
     public init(controller: TunerController) {
         self.controller = controller
@@ -222,6 +224,12 @@ public struct SettingsView: View {
 
     private var aboutCard: some View {
         VStack(alignment: .leading, spacing: 6) {
+            Toggle("Left-handed diagrams", isOn: $leftHanded)
+            Picker("Appearance", selection: $appearance) {
+                Text("System").tag("system")
+                Text("Light").tag("light")
+                Text("Dark").tag("dark")
+            }
             Text("About").tunerSectionTitle()
             Text("Audio is analysed on device, never recorded and never uploaded. Settings and tuning history stay in this app's local storage.")
             DisclosureGroup("Third-party credits and licenses") {

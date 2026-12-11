@@ -19,6 +19,8 @@ final class AnalysisPipeline: @unchecked Sendable {
     private var window: [Float] = []
     private var chromaWindow: [Float] = []
     private var frameIndex = 0
+    private var showsSpectrum = true
+    private var analyzesChroma = true
 
     private var timer: DispatchSourceTimer?
     private var isRunning = false
@@ -98,6 +100,13 @@ final class AnalysisPipeline: @unchecked Sendable {
         }
     }
 
+    func setWorkload(spectrum: Bool, chroma: Bool) {
+        queue.async { [weak self] in
+            self?.showsSpectrum = spectrum
+            self?.analyzesChroma = chroma
+        }
+    }
+
     func setNoiseGateMultiplier(_ multiplier: Double) {
         queue.async { [weak self] in
             self?.noiseFloor.multiplier = min(max(multiplier, 2), 8)
@@ -138,7 +147,7 @@ final class AnalysisPipeline: @unchecked Sendable {
         guard sampleRate > 0, available > 0 else { return }
 
         updateAnalysisWindow(sampleRate: sampleRate)
-        let requested = min(max(detector.configuration.analysisWindowSize, spectrumAnalyzer.windowSize), available)
+        let requested = min(max(detector.configuration.analysisWindowSize, showsSpectrum ? spectrumAnalyzer.windowSize : 0), available)
         let count = ringBuffer.latest(count: requested, into: &window)
         guard count >= detector.configuration.minimumSampleCount else { return }
 
@@ -172,10 +181,10 @@ final class AnalysisPipeline: @unchecked Sendable {
 
         // The spectrum is a display element: 5 Hz reduces FFT and redraw cost
         // well below the detector's.
-        if let onSpectrum, frameIndex % 4 == 0 {
+        if showsSpectrum, let onSpectrum, frameIndex % 4 == 0 {
             onSpectrum(spectrumAnalyzer.analyze(samples: frame, sampleRate: sampleRate))
         }
-        if let onChroma, frameIndex % 2 == 1 {
+        if analyzesChroma, let onChroma, frameIndex % 2 == 1 {
             let chromaCount = min(chromaAnalyzer.maximumWindowSize, available)
             if ringBuffer.latest(count: chromaCount, into: &chromaWindow) >= 1024 {
                 onChroma(chromaAnalyzer.analyze(samples: chromaWindow, sampleRate: sampleRate))
