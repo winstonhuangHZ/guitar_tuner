@@ -96,7 +96,7 @@ struct MacWorkspaceView: View {
                 case .findChord: ReverseChordView(controller: controller)
                 case .progressions: PracticeProgressView(controller: controller)
                 case .bend: BendTrainerView(controller: controller)
-                case .games: LearningView(controller: controller, modes: LearningMode.games).id(Page.games)
+                case .games: ChordTimeAttackView(controller: controller).id(Page.games)
                 case .ear: LearningView(controller: controller, modes: LearningMode.earTraining).id(Page.ear)
                 case .journal: PracticeJournalView()
                 case .tools: InstrumentToolsView(controller: controller)
