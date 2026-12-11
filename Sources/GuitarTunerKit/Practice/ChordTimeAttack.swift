@@ -10,7 +10,7 @@ public struct ChordTimeAttack {
     private let shuffle: ([String]) -> [String]
     private var bag: [String] = []
     private var deadline: Double?
-    private var run = UUID()
+    public let id = UUID()
 
     public private(set) var remaining: Double
     public private(set) var target = ""
@@ -19,9 +19,10 @@ public struct ChordTimeAttack {
     public private(set) var streak = 0
     public private(set) var longestStreak = 0
     public private(set) var answered = 0
+    public private(set) var skipped = 0
     public private(set) var feedback = ""
     public private(set) var number = 0
-    public var attempt: Attempt { Attempt(run: run, number: number) }
+    public var attempt: Attempt { Attempt(run: id, number: number) }
     public var running: Bool { deadline != nil }
     public var finished: Bool { remaining <= 0 }
 
@@ -37,7 +38,7 @@ public struct ChordTimeAttack {
     }
 
     public mutating func tick(_ now: Double, run token: Attempt) {
-        guard token.run == run, let deadline else { return }
+        guard token.run == id, let deadline else { return }
         remaining = max(0, deadline - now)
         if finished { self.deadline = nil }
     }
@@ -65,6 +66,7 @@ public struct ChordTimeAttack {
             streak = 0
             feedback = answer == nil ? "Skipped. Answer: \(target)." : "Incorrect. Answer: \(target)."
         }
+        if answer == nil { skipped += 1 }
         answered += 1
         draw()
     }

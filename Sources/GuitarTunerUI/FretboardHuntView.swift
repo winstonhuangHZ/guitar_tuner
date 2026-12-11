@@ -1,3 +1,4 @@
+import Foundation
 import GuitarTunerKit
 import SwiftUI
 
@@ -14,8 +15,17 @@ struct FretboardHuntView: View {
     @State private var promptedPosition: HuntRound.Position?
     @State private var positionGuess: Int?
     @State private var upperFret = 5
-    @State private var chromatic = false
-    @AppStorage("fretboardHunt.lastResult") private var lastResult = ""
+    @State private var lowerFret = 0
+    @State private var pitchClasses: Set<Int> = [0, 2, 4, 5, 7, 9, 11]
+    @State private var excludedStrings: Set<Int> = []
+    @State private var octave: Int?
+    @State private var showMarkers = true
+    @State private var timed = false
+    @State private var deadline: ContinuousClock.Instant?
+    @State private var roundID = UUID()
+    @State private var expired = false
+    @State private var nameMistakes = 0
+    @AppStorage("recordsPracticeJournal") private var recordsPractice = true
     @State private var target: Int?
     @State private var round: HuntRound?
     @State private var bag: [Int] = []
@@ -24,11 +34,25 @@ struct FretboardHuntView: View {
         Array(controller.preset.strings(capoFret: controller.capoFret).reversed())
     }
 
+    private var canAct: Bool { !expired && (deadline.map { ContinuousClock().now < $0 } ?? true) }
+    private var visibleStrings: [Int] { strings.indices.filter { !excludedStrings.contains($0) } }
+    private var positions: [Int: Set<HuntRound.Position>] {
+        HuntRound.positions(openNotes: strings.map(\.midiNumber), frets: lowerFret...upperFret,
+                            strings: Set(visibleStrings), pitchClasses: pitchClasses, octave: octave)
+    }
+
     var body: some View {
         ToolkitPage(title: "Fretboard Hunt") {
-            Text("\(controller.preset.name) · Capo \(controller.capoFret) · Frets 0–\(upperFret)")
+            Text("\(controller.preset.name) · Capo \(controller.capoFret) · Frets \(lowerFret)–\(upperFret)")
                 .foregroundStyle(.secondary)
             if let round, let target {
+                if let deadline, !expired, !round.complete, positionGuess != target {
+                    TimelineView(.periodic(from: .now, by: 1)) { _ in
+                        let remaining = ContinuousClock().now.duration(to: deadline).components.seconds
+                        Text("\(max(0, remaining + 1)) seconds left").monospacedDigit()
+                    }
+                }
+                if expired { Text("Time’s up").font(.headline) }
                 let note = Note(midiNumber: 60 + target).name.sharpName
                 switch mode {
                 case .findAll: Text("Find every \(note)").font(.title)
@@ -40,14 +64,14 @@ struct FretboardHuntView: View {
                 }
                 ScrollView(.horizontal) {
                     Grid(alignment: .leading, horizontalSpacing: 4, verticalSpacing: 4) {
-                        let frets = leftHanded ? Array((0...upperFret).reversed()) : Array(0...upperFret)
+                        let frets = leftHanded ? Array((lowerFret...upperFret).reversed()) : Array(lowerFret...upperFret)
                         GridRow {
                             Text("String")
-                            ForEach(frets, id: \.self) { Text("\($0)").frame(minWidth: 44) }
+                            ForEach(frets, id: \.self) { Text(showMarkers ? String($0) : "").frame(minWidth: 44) }
                         }
-                        ForEach(strings.indices, id: \.self) { string in
+                        ForEach(visibleStrings, id: \.self) { string in
                             GridRow {
-                                Text(strings[string].noteName)
+                                Text(showMarkers ? strings[string].noteName : String(string + 1))
                                 ForEach(frets, id: \.self) { fret in
                                     let position = HuntRound.Position(string: string, fret: fret)
                                     let found = round.found.contains(position)
@@ -64,57 +88,93 @@ struct FretboardHuntView: View {
                                     .buttonStyle(.plain)
                                     .accessibilityLabel("String \(string + 1), fret \(fret)")
                                     .accessibilityValue(found ? "Found \(note)" : marked ? "Target position" : wrong ? "Incorrect" : "")
-                                    .disabled(mode == .namePosition)
+                                    .disabled(mode == .namePosition || expired)
                                 }
                             }
                         }
                     }
                 }
                 if mode == .namePosition {
-                    let notes = chromatic ? Array(0..<12) : [0, 2, 4, 5, 7, 9, 11]
+                    let notes = pitchClasses.sorted()
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 60))]) {
                         ForEach(notes, id: \.self) { pitchClass in
                             Button(Note(midiNumber: 60 + pitchClass).name.sharpName) {
+                                guard canAct else { return }
                                 positionGuess = pitchClass
-                                if pitchClass == target { lastResult = "Last position · \(note) · correct" }
+                                if pitchClass == target { rememberResult() } else { nameMistakes += 1 }
                             }
                             .buttonStyle(ToolkitButtonStyle())
+                            .disabled(expired || positionGuess == target)
                         }
                     }
                     if let positionGuess { Text(positionGuess == target ? "Correct · \(note)" : "Try again") }
-                    Button("Next position") { next() }.disabled(positionGuess != target)
+                    Button("Next position") { next() }.disabled(positionGuess != target && !expired)
                 } else {
                     if round.assisted { Text("Hint used").foregroundStyle(.secondary) }
-                    Button(round.complete ? "Complete! Next note" : "Find the remaining notes") { next() }
-                        .buttonStyle(ToolkitButtonStyle(prominent: true)).disabled(!round.complete)
+                    Button(expired ? "Next note" : round.complete ? "Complete! Next note" : "Find the remaining notes") { next() }
+                        .buttonStyle(ToolkitButtonStyle(prominent: true)).disabled(!round.complete && !expired)
                 }
                 HStack {
                     if mode != .namePosition {
-                        Button("Hint") { self.round?.hint(); rememberResult() }.disabled(round.complete)
+                        Button("Hint") {
+                            guard canAct else { return }
+                            self.round?.hint()
+                            rememberResult()
+                        }.disabled(round.complete || expired)
                     }
-                    Button("Skip") { next() }
+                    Button("Skip") {
+                        rememberResult(skipped: true)
+                        next()
+                    }.disabled(expired || round.complete || positionGuess == target)
                     Button("Setup") { reset() }
                 }
             } else {
                 Picker("Mode", selection: $mode) {
                     ForEach(Mode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }
-                Picker("Frets", selection: $upperFret) {
-                    Text("0–5").tag(5)
-                    Text("0–12").tag(12)
+                Stepper("First fret · \(lowerFret)", value: $lowerFret, in: 0...upperFret)
+                Stepper("Last fret · \(upperFret)", value: $upperFret, in: lowerFret...24)
+                DisclosureGroup("Custom filters") {
+                    ForEach(strings.indices, id: \.self) { string in
+                        Toggle("String \(string + 1) · \(strings[string].noteName)", isOn: Binding(
+                            get: { !excludedStrings.contains(string) },
+                            set: { if $0 { excludedStrings.remove(string) } else { excludedStrings.insert(string) } }
+                        ))
+                    }
+                    ForEach(0..<12) { pitch in
+                        Toggle(Note(midiNumber: 60 + pitch).name.sharpName, isOn: Binding(
+                            get: { pitchClasses.contains(pitch) },
+                            set: { if $0 { pitchClasses.insert(pitch) } else { pitchClasses.remove(pitch) } }
+                        ))
+                    }
+                    Picker("Octave", selection: $octave) {
+                        Text("Any octave").tag(nil as Int?)
+                        ForEach(0...8, id: \.self) { Text(String($0)).tag(Optional($0)) }
+                    }
+                    Toggle("Show string names and fret numbers", isOn: $showMarkers)
+                    Toggle("30-second rounds", isOn: $timed)
                 }
-                Toggle("Include accidentals", isOn: $chromatic)
-                if !lastResult.isEmpty { Text(lastResult).foregroundStyle(.secondary) }
+                Text("\(positions.count) notes in range").foregroundStyle(.secondary)
                 Button("Start") { next() }.buttonStyle(ToolkitButtonStyle(prominent: true))
-                    .disabled(strings.isEmpty)
-                if strings.isEmpty { Text("Choose a tuning with strings to start.").foregroundStyle(.secondary) }
+                    .disabled(positions.isEmpty)
+                if positions.isEmpty { Text("Choose filters with at least one playable position.").foregroundStyle(.secondary) }
             }
+        }
+        .task(id: roundID) {
+            guard let deadline else { return }
+            let token = roundID
+            do { try await ContinuousClock().sleep(until: deadline) } catch { return }
+            guard !Task.isCancelled, roundID == token, round?.complete != true, positionGuess != target else { return }
+            expired = true
+            rememberResult(skipped: true)
         }
         .onChange(of: controller.preset) { _, _ in reset() }
         .onChange(of: controller.capoFret) { _, _ in reset() }
     }
 
     private func reset() {
+        roundID = UUID()
+        deadline = nil
         target = nil
         round = nil
         bag = []
@@ -123,23 +183,35 @@ struct FretboardHuntView: View {
     }
 
     private func select(_ position: HuntRound.Position) {
+        guard canAct else { return }
         round?.select(position)
         rememberResult()
     }
 
-    private func rememberResult() {
-        guard let round, round.complete, let target else { return }
+    private func rememberResult(skipped: Bool = false) {
+        guard recordsPractice, let round, let target,
+              skipped || round.complete || positionGuess == target else { return }
         let note = Note(midiNumber: 60 + target).name.sharpName
-        lastResult = "Last note · \(note) · \(round.mistakes) mistakes" + (round.assisted ? " · assisted" : "")
+        let total = mode == .findAll ? round.answers.count : 1
+        let found = mode == .namePosition ? (positionGuess == target ? 1 : 0) : round.found.count
+        PracticeJournal.shared.record(GameHistoryEntry(
+            id: roundID, game: .hunt, configuration: "\(mode.rawValue) · \(note)",
+            correct: found, total: total, skipped: skipped ? 1 : 0,
+            metrics: ["mistakes": round.mistakes + nameMistakes, "assisted": round.assisted ? 1 : 0]
+        ))
     }
 
     private func next() {
-        let positions = HuntRound.positions(openNotes: strings.map(\.midiNumber), frets: 0...upperFret)
+        let positions = positions
         if bag.isEmpty {
-            bag = positions.keys.filter { chromatic || [0, 2, 4, 5, 7, 9, 11].contains($0) }.shuffled()
+            bag = positions.keys.shuffled()
             if bag.count > 1, bag.last == target { bag.swapAt(0, bag.count - 1) }
         }
         guard let note = bag.popLast(), let answers = positions[note] else { return }
+        roundID = UUID()
+        expired = false
+        nameMistakes = 0
+        deadline = timed ? ContinuousClock().now.advanced(by: .seconds(30)) : nil
         target = note
         round = HuntRound(answers: answers, findAll: mode == .findAll)
         promptedPosition = mode == .namePosition ? answers.randomElement() : nil

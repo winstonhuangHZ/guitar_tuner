@@ -30,6 +30,8 @@ struct LearningView: View {
     @State private var memoryHint = false
     @State private var assisted = 0
     @State private var mixedChordQuiz = false
+    @State private var strategy = PracticeReview.Strategy.balanced
+    @State private var retriedSkills: Set<String> = []
     @State private var buildNotes: Set<Int> = []
     @State private var tapRhythm = false
     @State private var tapTimes: [Double] = []
@@ -171,6 +173,11 @@ struct LearningView: View {
                 }
                 Text("Targets use the first six positions of \(controller.preset.name), relative to capo.")
                     .foregroundStyle(.secondary)
+            }
+            if !selection.usesMicrophone {
+                Picker("Study strategy", selection: $strategy) {
+                    ForEach(PracticeReview.Strategy.allCases) { Text($0.rawValue).tag($0) }
+                }
             }
             Text("Questions").tunerSectionTitle()
             Picker("Questions", selection: $count) {
@@ -348,13 +355,14 @@ struct LearningView: View {
                             Text(voicing.notes.map {
                                 Note(midiNumber: $0.midiNumber + controller.capoFret).description()
                             }.joined(separator: ", "))
-                            ChordDiagramView(voicing: voicing, revealsName: false).frame(height: 150)
+                            AlternateVoicingsView(voicing: voicing)
                         }
                     }
                     Button("Continue") { advance() }.buttonStyle(ToolkitButtonStyle(prominent: true))
                 } else {
                     Button("Skip") {
                         skipped += 1
+                        recordAttempt(.skipped, item: item)
                         review.append(item)
                         advance()
                     }
@@ -421,7 +429,10 @@ struct LearningView: View {
         guard !Task.isCancelled else { return }
         generating = false
         if items.isEmpty { error = "This chord range and tuning do not supply enough playable choices." }
-        else { begin(items) }
+        else {
+            let order = PracticeJournal.shared.review.order(items.map(skillKey), strategy: mode.usesMicrophone ? .balanced : strategy, at: .now)
+            begin(order.map { items[$0] })
+        }
     }
 
     private func begin(_ items: [LearningQuestion]) {
@@ -487,6 +498,7 @@ struct LearningView: View {
         guard let evidenceStart else { self.evidenceStart = .now; return }
         guard evidenceStart.duration(to: .now) >= .milliseconds(300) else { return }
         correct += 1
+        recordAttempt(.correct, item: item)
         if selection == .switching { confirmationTimes.append(elapsed - questionStarted) }
         advance()
     }
@@ -495,12 +507,36 @@ struct LearningView: View {
         guard answer == nil, activeSince != nil, questions.indices.contains(index),
               questions[index] == item else { return }
         answer = option
+        let outcome: PracticeReview.Outcome = option != item.correct ? .incorrect : memoryHint ? .assisted : .correct
+        recordAttempt(outcome, item: item)
+        let key = skillKey(item)
+        if strategy == .smart, outcome == .incorrect,
+           let insertion = PracticeReview.retryIndex(after: index, count: questions.count),
+           !questions[(index + 1)...].contains(where: { skillKey($0) == key }),
+           retriedSkills.insert(key).inserted {
+            questions.insert(item, at: insertion)
+        }
         if option == item.correct, !memoryHint {
             correct += 1
         } else {
             if option == item.correct { assisted += 1 }
             review.append(item)
         }
+    }
+
+    private func skillKey(_ item: LearningQuestion) -> String {
+        let context = selection.usesMicrophone || LearningMode.games.contains(selection)
+            ? controller.preset.strings.map { String($0.midiNumber) }.joined(separator: ",") + "/\(controller.capoFret)"
+            : ""
+        return [selection.rawValue, context, item.explanation].joined(separator: "|")
+    }
+
+    private func recordAttempt(_ outcome: PracticeReview.Outcome, item: LearningQuestion) {
+        guard recordsPractice else { return }
+        let shape = item.diagram ?? (item.shapes.indices.contains(item.correct) ? item.shapes[item.correct] : nil)
+        let identity = shape?.frets.map { $0.map(String.init) ?? "x" }.joined(separator: "-")
+            ?? String(describing: item.audio)
+        PracticeJournal.shared.record(outcome, skill: skillKey(item), item: identity)
     }
 
     private func advance() {
@@ -550,6 +586,7 @@ struct LearningView: View {
         generationRequest = nil
         generating = false
         questions = []
+        retriedSkills = []
         result = nil
         answer = nil
         index = 0
@@ -645,6 +682,7 @@ struct PracticeJournalView: View {
     @State private var journal = PracticeJournal.shared
     @AppStorage("recordsPracticeJournal") private var recordsPractice = true
     @State private var confirmsClear = false
+    @State private var confirmsResetReview = false
     @State private var exporting = false
     @State private var export = Export(data: Data())
     @State private var type = UTType.json
@@ -660,8 +698,21 @@ struct PracticeJournalView: View {
                     Button("Export JSON") { prepare(journal.exportJSON(), as: .json) }
                     Button("Export CSV") { prepare(journal.exportCSV(), as: .commaSeparatedText) }
                     Button("Clear", role: .destructive) { confirmsClear = true }
-                }.disabled(journal.sessions.isEmpty)
+                }.disabled(journal.sessions.isEmpty && journal.games.isEmpty && journal.review.skills.isEmpty)
+                Button("Reset review progress", role: .destructive) { confirmsResetReview = true }
+                    .disabled(journal.review.skills.isEmpty)
                 if let error { Text(error) }
+            }
+            ForEach(GameHistoryEntry.Game.allCases) { game in
+                let entries = journal.games.filter { $0.game == game }
+                if !entries.isEmpty {
+                    ToolkitSection(title: LocalizedStringKey(game.rawValue)) {
+                        ForEach(entries) { entry in
+                            LabeledContent(entry.configuration, value: "\(entry.correct)/\(entry.total) · \(entry.skipped) skipped")
+                            Text(entry.date, format: .dateTime.month().day().hour().minute()).font(.caption)
+                        }
+                    }
+                }
             }
             ForEach(LearningMode.allCases) { mode in
                 let sessions = journal.sessions.filter { $0.mode == mode }
@@ -699,6 +750,9 @@ struct PracticeJournalView: View {
         .buttonStyle(ToolkitButtonStyle())
         .confirmationDialog("Clear all saved practice sessions?", isPresented: $confirmsClear) {
             Button("Clear all", role: .destructive) { journal.clear() }
+        }
+        .confirmationDialog("Reset review progress?", isPresented: $confirmsResetReview) {
+            Button("Reset review", role: .destructive) { journal.resetReview() }
         }
         .fileExporter(isPresented: $exporting, document: export, contentType: type, defaultFilename: "Practice Journal") { result in
             if case .failure(let failure) = result { error = failure.localizedDescription }

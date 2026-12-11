@@ -1,0 +1,18 @@
+# Game and practice verification
+
+The interaction spec governs the three games. The game design document governs the remaining exercises. Linux checks cover scoring, question generation and data models. Source parsing does not exercise SwiftUI or native audio.
+
+| Activity | Check before accepting |
+| --- | --- |
+| Hub and Time Attack | Open Games from the Mac sidebar and iOS Practice. Check Quick Play, actual pack counts, each duration, 1–4 and touch, immediate advancement, Pause, Quit and Play again. The fixed Am → D → E check must show score 20 and streak 2. |
+| Fretboard Hunt | In Standard E at capo 0 and frets 0–5, find all four A positions in any order. Repeat a hit, miss, use a hint, and try Name a Position. Change fret bounds, strings, pitch classes, octave and markers. Check the timed expiry and an empty filter. |
+| Pitch Challenge | Replay a pair and confirm equal duration and level with a short gap. Try fixed and adaptive modes, skip, pause, exit during replay and check the results. Verify another listening activity cannot be interrupted by replay. |
+| Chord Quiz, Chord Memory, Build the Chord | Mix naming and shape questions. In Memory, try Ready and a hint and distinguish assisted from independent results. Review alternate voicings. Build the exact pitch-class set and inspect missing or extra notes. |
+| Play the Chord, Chord Switching | Play one selected chord, then a selected cycle. Verify capo sounding names, reference playback isolation, fresh evidence after muting, and no confidence penalty for silence. Tempo timing requires calibrated onset and device latency. |
+| Interval, Chord Quality, Scale, Relative Pitch, Progression | Play and replay each activity. Check interval directions, chord root context, complete scale playback, tonic context and template-specific chord lengths. |
+| Rhythm Listening, Pitch Matching | Hear grouped beats and tap back a pattern with a rest. Check playable pitch ranges, tolerance, silence and audio ownership. Keep microphone rhythm scoring gated on calibration. |
+| Review and history | Compare Balanced, Explore and Smart Review. A retry needs three intervening questions where the queue permits. Confirm all three games and learning results appear in Practice Journal. Open a v1 journal, export CSV and JSON, reset only review progress, then clear all saved data. |
+
+## Native run
+
+On macOS 14 or newer with Swift 6, run `swift run GuitarTunerChecks` and `swift run GuitarTunerMac` from the repository. Use the Games sidebar and Practice Journal for the checks above. On iOS, generate and run the project from `Platforms/iOS/project.yml` as described in the README, then open **Practice → Games** on an iPhone. Check touch, VoiceOver, light and dark appearance, and audio replay and interruption on the actual device.

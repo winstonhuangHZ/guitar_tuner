@@ -9,11 +9,15 @@ public struct HuntRound {
         }
     }
 
-    public static func positions(openNotes: [Int], frets: ClosedRange<Int>) -> [Int: Set<Position>] {
+    public static func positions(openNotes: [Int], frets: ClosedRange<Int>, strings: Set<Int>? = nil, pitchClasses: Set<Int>? = nil, octave: Int? = nil) -> [Int: Set<Position>] {
         var result: [Int: Set<Position>] = [:]
-        for (string, midi) in openNotes.enumerated() {
+        for (string, midi) in openNotes.enumerated() where strings?.contains(string) != false {
             for fret in frets {
-                result[(midi + fret) % 12, default: []].insert(Position(string: string, fret: fret))
+                let sounding = midi + fret
+                let pitch = (sounding % 12 + 12) % 12
+                guard pitchClasses?.contains(pitch) != false,
+                      octave == nil || sounding / 12 - 1 == octave else { continue }
+                result[pitch, default: []].insert(Position(string: string, fret: fret))
             }
         }
         return result

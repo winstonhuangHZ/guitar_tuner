@@ -24,7 +24,7 @@ struct PitchChallengeView: View {
     @State private var correctByOffset: [Int: Int] = [:]
     @State private var totalByOffset: [Int: Int] = [:]
     @State private var playback: Task<Void, Never>?
-    @AppStorage("pitchChallenge.lastResult") private var lastResult = ""
+    @AppStorage("recordsPracticeJournal") private var recordsPractice = true
 
     var body: some View {
         ToolkitPage(title: "Pitch Challenge") {
@@ -80,7 +80,9 @@ struct PitchChallengeView: View {
                 }
                 Slider(value: $volume, in: 0...1) { Text("Playback volume") }
                 Button("Start") { start() }.buttonStyle(ToolkitButtonStyle(prominent: true))
-                if !lastResult.isEmpty { Text(lastResult).foregroundStyle(.secondary) }
+                if let last = PracticeJournal.shared.games.first(where: { $0.game == .pitch }) {
+                    Text("Last round · \(last.correct) / \(last.total - last.skipped) correct").foregroundStyle(.secondary)
+                }
             }
         }
         .onDisappear { reset() }
@@ -184,7 +186,17 @@ struct PitchChallengeView: View {
         }
         answered += 1
         if answered == trialCount {
-            lastResult = "Last round · \(correctByOffset.values.reduce(0, +)) / \(answered - skipped) correct"
+            if recordsPractice {
+                var metrics = ["replays": replayCount]
+                for (offset, total) in totalByOffset {
+                    metrics["total_\(offset)c"] = total
+                    metrics["correct_\(offset)c"] = correctByOffset[offset, default: 0]
+                }
+                PracticeJournal.shared.record(GameHistoryEntry(
+                    game: .pitch, configuration: fixed == 0 ? "Adaptive" : "Fixed \(fixed)¢",
+                    correct: correctByOffset.values.reduce(0, +), total: answered, skipped: skipped, metrics: metrics
+                ))
+            }
         } else {
             next()
         }

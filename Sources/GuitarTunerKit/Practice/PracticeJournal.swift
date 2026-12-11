@@ -36,22 +36,42 @@ public struct LearningResult: Codable, Identifiable, Sendable {
     }
 }
 
+struct PracticeJournalDocument: Codable {
+    let version: Int
+    let sessions: [LearningResult]
+    let games: [GameHistoryEntry]?
+    let review: PracticeReview?
+
+    init(sessions: [LearningResult], games: [GameHistoryEntry], review: PracticeReview) {
+        version = 2
+        self.sessions = sessions
+        self.games = games
+        self.review = review
+    }
+
+    static func read(_ data: Data) -> Self? {
+        guard let document = try? JSONDecoder().decode(Self.self, from: data),
+              (1...2).contains(document.version) else { return nil }
+        return document
+    }
+}
+
 @MainActor
 @Observable
 public final class PracticeJournal {
-    private struct Document: Codable {
-        var version = 1
-        let sessions: [LearningResult]
-    }
-
     public static let shared = PracticeJournal()
     public private(set) var sessions: [LearningResult] = []
-    private let key = "practiceJournal.v1"
+    public private(set) var games: [GameHistoryEntry] = []
+    public private(set) var review = PracticeReview()
+    private let key = "practiceJournal.v2"
 
     private init() {
-        if let data = UserDefaults.standard.data(forKey: key),
-           let document = try? JSONDecoder().decode(Document.self, from: data), document.version == 1 {
+        let defaults = UserDefaults.standard
+        if let data = defaults.data(forKey: key) ?? defaults.data(forKey: "practiceJournal.v1"),
+           let document = PracticeJournalDocument.read(data) {
             sessions = document.sessions
+            games = document.games ?? []
+            review = document.review ?? PracticeReview()
         }
     }
 
@@ -60,13 +80,36 @@ public final class PracticeJournal {
         save()
     }
 
-    public func clear() {
-        sessions.removeAll()
+    public func record(_ result: GameHistoryEntry) {
+        guard !games.contains(where: { $0.id == result.id }) else { return }
+        games.insert(result, at: 0)
         save()
     }
 
+    public func record(_ outcome: PracticeReview.Outcome, skill: String, item: String, at date: Date = .now) {
+        guard outcome != .inconclusive else { return }
+        review.record(outcome, skill: skill, item: item, at: date)
+        save()
+    }
+
+    public func resetReview() {
+        review = PracticeReview()
+        save()
+    }
+
+    public func clear() {
+        sessions.removeAll()
+        games.removeAll()
+        review = PracticeReview()
+        save()
+        for legacyKey in ["practiceJournal.v1", "timeAttack.bestScores",
+                          "fretboardHunt.lastResult", "pitchChallenge.lastResult"] {
+            UserDefaults.standard.removeObject(forKey: legacyKey)
+        }
+    }
+
     public func exportJSON() -> Data? {
-        try? JSONEncoder().encode(Document(sessions: sessions))
+        try? JSONEncoder().encode(PracticeJournalDocument(sessions: sessions, games: games, review: review))
     }
 
     public func exportCSV() -> Data {
@@ -77,7 +120,11 @@ public final class PracticeJournal {
              String(session.total), String(session.skipped), String(session.uncertain ?? 0), String(session.noSignal ?? 0),
              (session.confirmationTimes ?? []).map { String($0) }.joined(separator: " ")].joined(separator: ",")
         }
-        return Data((["id,date,mode,difficulty,active_seconds,correct,total,skipped,uncertain_questions,no_signal_questions,confirmation_seconds"] + rows).joined(separator: "\n").utf8)
+        let gameRows = games.map { game in
+            [game.id.uuidString, date.string(from: game.date), game.game.rawValue, "", "",
+             String(game.correct), String(game.total), String(game.skipped), "", "", ""].joined(separator: ",")
+        }
+        return Data((["id,date,mode,difficulty,active_seconds,correct,total,skipped,uncertain_questions,no_signal_questions,confirmation_seconds"] + rows + gameRows).joined(separator: "\n").utf8)
     }
 
     private func save() {

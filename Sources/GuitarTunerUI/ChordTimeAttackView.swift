@@ -8,7 +8,7 @@ struct ChordTimeAttackView: View {
 
     @AppStorage("timeAttack.pack") private var pack = Pack.open
     @AppStorage("timeAttack.duration") private var duration = 30
-    @AppStorage("timeAttack.bestScores") private var bestScores = Data()
+    @AppStorage("recordsPracticeJournal") private var recordsPractice = true
     @State private var catalog: [Pack: [String: [ChordVoicing]]] = [:]
     @State private var loadedInput: Input?
     @State private var didQuickPlay = false
@@ -175,7 +175,8 @@ struct ChordTimeAttackView: View {
             Text("Score \(session.score) · Streak \(session.streak) · Question \(session.number)")
                 .font(.headline.monospacedDigit())
             if session.finished {
-                let best = (try? JSONDecoder().decode([String: Int].self, from: bestScores))?[bestKey] ?? session.score
+                let best = PracticeJournal.shared.games.filter { $0.game == .timeAttack && $0.configuration == bestKey }
+                    .compactMap { $0.metrics["score"] }.max() ?? session.score
                 Text("Time’s up")
                 Text("\(session.score / 10) correct of \(session.answered) · Longest streak \(session.longestStreak)")
                 Text("Personal best \(best)")
@@ -265,10 +266,12 @@ struct ChordTimeAttackView: View {
     }
 
     private func saveBest() {
-        guard let game else { return }
-        var scores = (try? JSONDecoder().decode([String: Int].self, from: bestScores)) ?? [:]
-        scores[bestKey] = max(scores[bestKey, default: 0], game.score)
-        if let data = try? JSONEncoder().encode(scores) { bestScores = data }
+        guard recordsPractice, let game else { return }
+        PracticeJournal.shared.record(GameHistoryEntry(
+            id: game.id, game: .timeAttack, configuration: bestKey,
+            correct: game.score / 10, total: game.answered, skipped: game.skipped,
+            metrics: ["score": game.score, "longestStreak": game.longestStreak]
+        ))
     }
 
     private nonisolated static func makeCatalog(_ input: Input) -> [Pack: [String: [ChordVoicing]]] {
