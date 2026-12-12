@@ -38,7 +38,7 @@ struct LearningView: View {
     @State private var tapTimes: [Double] = []
     @State private var canTapRhythm = false
     @State private var waitingForSilence = false
-    @State private var repeatedChordGate = RepeatedChordGate()
+    @State private var chordAttackGate = ChordAttackGate()
     @State private var pitchTolerance = 25
     @State private var selectedChords: Set<ChordChoice> = []
     @State private var error: String?
@@ -481,9 +481,9 @@ struct LearningView: View {
         guard activeSince != nil, feedbackStarted == nil, !playingChordReference,
               controller.isRunning, questions.indices.contains(index) else { return }
         let item = questions[index]
-        let chord = selection == .play ? item.diagram.map { ChordChoice(root: $0.root, quality: $0.quality) } : nil
+        let chord = selection == .play ? item.diagram?.chordPitchClasses : nil
         let rms = controller.reading.rms
-        let canAnswer = chord.map { repeatedChordGate.allowsAnswer(for: $0, rms: rms) } ?? true
+        let canAnswer = chord.map { chordAttackGate.allowsAnswer(for: $0, rms: rms) } ?? true
         let outcome: String
         if selection == .pitchMatch {
             guard pitchReady, let target = item.targetNote else { return }
@@ -540,7 +540,7 @@ struct LearningView: View {
             guard evidenceStart.duration(to: .now) >= .milliseconds(300) else { return }
         }
         if selection != .play { feedbackStarted = .now }
-        if let chord { repeatedChordGate.consume(chord, rms: rms) }
+        if let chord { chordAttackGate.consume(chord, rms: rms) }
         correct += 1
         recordAttempt(.correct, item: item)
         if selection == .switching { confirmationTimes.append(elapsed - questionStarted) }
@@ -651,7 +651,7 @@ struct LearningView: View {
         pause()
         generationRequest = nil
         generating = false
-        repeatedChordGate = RepeatedChordGate()
+        chordAttackGate = ChordAttackGate()
         questions = []
         retriedSkills = []
         result = nil

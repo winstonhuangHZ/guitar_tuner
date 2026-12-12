@@ -67,8 +67,9 @@ func runLearningChecks(_ runner: CheckRunner) {
         runner.expect(!item.matchesDetectedChord(dMinor, capo: 2), "wrong chord quality does not pass")
         runner.expect(!item.matchesDetectedChord(.none, capo: 2), "silence does not pass")
     }
-    let e = ChordChoice(root: .e, quality: .major)
-    var repeated = RepeatedChordGate()
+    let e: Set<Int> = [4, 8, 11]
+    let e5: Set<Int> = [4, 11]
+    var repeated = ChordAttackGate()
     runner.expect(repeated.allowsAnswer(for: e, rms: 0.054414), "first strum can score immediately")
     repeated.consume(e, rms: 0.054414)
     // Successive 10 Hz frames of the same E major, from a decaying PCM strum.
@@ -79,7 +80,10 @@ func runLearningChecks(_ runner: CheckRunner) {
     runner.expect(repeated.allowsAnswer(for: e, rms: 0.044728), "the rearm persists until E is recognised again")
     repeated.consume(e, rms: 0.044728)
     runner.expect(!repeated.allowsAnswer(for: e, rms: 0.057), "growth within the attack is not a second answer")
-    runner.expect(repeated.allowsAnswer(for: c, rms: 0.030), "a different target does not require a pause")
+    runner.expect(!repeated.allowsAnswer(for: e5, rms: 0.034000), "a major chord decay cannot score its power chord")
+    repeated.consume(e5, rms: 0.032000)
+    runner.expect(!repeated.allowsAnswer(for: e, rms: 0.042000), "a later chord tone in the same strum cannot score the next prompt")
+    runner.expect(repeated.allowsAnswer(for: [0, 4, 7], rms: 0.030), "a different target does not require a pause")
 
     let build = LearningQuestions.make(mode: .build, difficulty: .beginner, count: 1,
                                       tuning: .standardGuitar, capo: 2, chordRange: [c], seed: 7)
