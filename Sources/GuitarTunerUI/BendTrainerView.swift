@@ -17,17 +17,20 @@ struct BendTrainerView: View {
         return note.description()
     }
     var body: some View {
-        ToolkitPage(title: "Bend Trainer") {
-            Text(ToolkitStrings.text("Pluck once. Hold the starting note until it locks, then bend the same note without plucking again."))
-                .foregroundStyle(.secondary)
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .top, spacing: 16) {
-                    controls.frame(minWidth: 245, maxWidth: 285)
-                    feedback.frame(minWidth: 360, maxWidth: .infinity)
-                }
-                VStack(spacing: 16) {
-                    controls
-                    feedback
+        GeometryReader { geometry in
+            ToolkitPage(title: "Bend Trainer") {
+                Text(ToolkitStrings.text("Pluck once. Hold the starting note until it locks, then bend the same note without plucking again."))
+                    .foregroundStyle(.secondary)
+                if geometry.size.width >= 700 {
+                    HStack(alignment: .top, spacing: 16) {
+                        controls.frame(minWidth: 245, maxWidth: 285)
+                        feedback.frame(maxWidth: .infinity)
+                    }
+                } else {
+                    VStack(spacing: 16) {
+                        controls
+                        feedback
+                    }
                 }
             }
         }
@@ -86,7 +89,9 @@ struct BendTrainerView: View {
                 metric("Starting note → target", "\(baseName) → \(targetName)")
                 metric("Target deviation", session.currentCents.map { TunerFormat.cents($0 - session.targetCents) } ?? "—")
             }
-            chart.frame(height: 220)
+            BendPitchChart(points: session.points, targetCents: session.targetCents)
+                .equatable()
+                .frame(height: 220)
             HStack(alignment: .top) {
                 metric("Target hold", ToolkitStrings.format("%.1f s", session.longestHold))
                 metric("Overshoot", session.peakCents.map { TunerFormat.cents(max(0, $0 - session.targetCents)) } ?? "—")
@@ -127,27 +132,33 @@ struct BendTrainerView: View {
     private func metric(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 5) { Text(ToolkitStrings.text(title)).font(.caption).foregroundStyle(.secondary); Text(value).font(.headline.monospacedDigit()) }.frame(maxWidth: .infinity, alignment: .leading)
     }
-    private var chart: some View {
+}
+
+private struct BendPitchChart: View, Equatable {
+    let points: [BendSession.Point]
+    let targetCents: Double
+
+    var body: some View {
         Canvas { context, size in
             let left: CGFloat = 45, bottom: CGFloat = 24
             let width = max(size.width - left - 8, 1), height = max(size.height - bottom - 8, 1)
-            let upper = max(session.targetCents + 100, 300)
+            let upper = max(targetCents + 100, 300)
             func y(_ cents: Double) -> CGFloat { 8 + height * (1 - CGFloat(cents / upper)) }
-            let band = CGRect(x: left, y: y(session.targetCents + 10), width: width, height: y(session.targetCents - 10) - y(session.targetCents + 10))
+            let band = CGRect(x: left, y: y(targetCents + 10), width: width, height: y(targetCents - 10) - y(targetCents + 10))
             context.fill(Path(band), with: .color(TunerTheme.inTune.opacity(0.12)))
             for value in stride(from: 0.0, through: upper, by: 100) {
                 var line = Path(); line.move(to: CGPoint(x: left, y: y(value))); line.addLine(to: CGPoint(x: left + width, y: y(value)))
                 context.stroke(line, with: .color(TunerTheme.hairline), lineWidth: 1)
                 context.draw(Text("\(Int(value))¢").font(.caption2).foregroundStyle(.secondary), at: CGPoint(x: left - 5, y: y(value)), anchor: .trailing)
             }
-            let end = session.phase == .completed ? (session.points.last?.time ?? 0) : max(session.points.last?.time ?? 0, controller.reading.timestamp)
+            let end = points.last?.time ?? 0
             let start = end - 6
             for second in 0...3 {
                 let x = left + width * CGFloat(second) / 3
                 context.draw(Text(ToolkitStrings.format("%@ s ago", (6 - second * 2).formatted())).font(.caption2).foregroundStyle(.secondary), at: CGPoint(x: x, y: size.height - 7), anchor: .center)
             }
             var path = Path(); var last: Double?
-            for point in session.points where point.time >= start {
+            for point in points[(points.lastIndex { $0.time < start }.map { $0 + 1 } ?? 0)...] {
                 let position = CGPoint(x: left + width * CGFloat((point.time - start) / 6), y: y(min(max(point.cents, 0), upper)))
                 if let last, point.time - last < 0.2 { path.addLine(to: position) } else { path.move(to: position) }
                 last = point.time

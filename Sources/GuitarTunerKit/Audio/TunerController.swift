@@ -74,16 +74,24 @@ public final class TunerController {
         return BendTrainer(targetCents: target, lastResult: saved)
     }()
 
+    @ObservationIgnored private lazy var bendCapture = bendTrainer
+
     public func resetBendTrainer(target: Double? = nil) {
-        bendTrainer.reset(target: target)
+        bendCapture.reset(target: target)
+        bendTrainer = bendCapture
         if let target { UserDefaults.standard.set(target, forKey: "bendTargetCents") }
     }
 
     private func consumeBendReading(_ reading: TunerReading) {
         guard isRunning, captureOwners.values.contains(.bend) else { return }
         let playbackActive = playback.canContaminateInput(at: reading.timestamp)
-        if let completed = bendTrainer.ingest(reading, playback: playbackActive),
-           let data = try? JSONEncoder().encode(completed) {
+        let completed = bendCapture.ingest(reading, playback: playbackActive)
+        // Idle and acquisition timestamps are internal to the detector. Only changes
+        // visible to the player need to invalidate the practice view.
+        if bendCapture.state != bendTrainer.state || bendCapture.state == .measuring {
+            bendTrainer = bendCapture
+        }
+        if let completed, let data = try? JSONEncoder().encode(completed) {
             UserDefaults.standard.set(data, forKey: "bendSession")
         }
     }

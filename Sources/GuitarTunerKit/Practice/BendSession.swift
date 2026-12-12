@@ -2,7 +2,7 @@ import Foundation
 
 public struct BendSession: Codable, Sendable {
     public enum Phase: String, Codable, Sendable { case preparing, ready, bending, holding, releasing, completed }
-    public struct Point: Codable, Sendable { public var time: Double; public var cents: Double }
+    public struct Point: Codable, Sendable, Equatable { public var time: Double; public var cents: Double }
     public private(set) var phase: Phase = .preparing
     public var targetCents: Double = 200
     public private(set) var baseFrequency: Double?
