@@ -18,6 +18,40 @@ public enum LearningMode: String, CaseIterable, Identifiable, Codable, Sendable 
     public static let earTraining: [Self] = [.sharpFlat, .interval, .quality, .scale, .relative, .progression, .pitchMatch, .rhythm]
 }
 
+/// A sustained chord may be recognised on several analysis frames. When the same
+/// chord is asked twice in a row, require a new attack before scoring it again.
+public struct RepeatedChordGate: Sendable {
+    private var target: ChordChoice?
+    private var peakRMS = 0.0
+    private var troughRMS: Double?
+
+    public init() {}
+
+    public mutating func consume(_ chord: ChordChoice, rms: Double) {
+        target = chord
+        peakRMS = rms
+        troughRMS = nil
+    }
+
+    public mutating func allowsAnswer(for chord: ChordChoice, rms: Double) -> Bool {
+        guard target == chord else {
+            target = nil
+            return true
+        }
+        if let troughRMS {
+            if rms > 0, rms >= troughRMS * 2 {
+                target = nil
+                return true
+            }
+            self.troughRMS = min(troughRMS, rms)
+        } else {
+            peakRMS = max(peakRMS, rms)
+            if rms <= peakRMS * 0.65 { troughRMS = rms }
+        }
+        return false
+    }
+}
+
 public enum LearningDifficulty: String, CaseIterable, Codable, Sendable {
     case beginner, intermediate, advanced
 }

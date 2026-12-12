@@ -67,6 +67,20 @@ func runLearningChecks(_ runner: CheckRunner) {
         runner.expect(!item.matchesDetectedChord(dMinor, capo: 2), "wrong chord quality does not pass")
         runner.expect(!item.matchesDetectedChord(.none, capo: 2), "silence does not pass")
     }
+    let e = ChordChoice(root: .e, quality: .major)
+    var repeated = RepeatedChordGate()
+    runner.expect(repeated.allowsAnswer(for: e, rms: 0.054414), "first strum can score immediately")
+    repeated.consume(e, rms: 0.054414)
+    // Successive 10 Hz frames of the same E major, from a decaying PCM strum.
+    for rms in [0.046017, 0.037826, 0.031133, 0.026033, 0.021460, 0.017286, 0.012849, 0.009241] {
+        runner.expect(!repeated.allowsAnswer(for: e, rms: rms), "a sustained E cannot answer another E")
+    }
+    runner.expect(repeated.allowsAnswer(for: e, rms: 0.024543), "a second strum rearms while the chord is ringing")
+    runner.expect(repeated.allowsAnswer(for: e, rms: 0.044728), "the rearm persists until E is recognised again")
+    repeated.consume(e, rms: 0.044728)
+    runner.expect(!repeated.allowsAnswer(for: e, rms: 0.057), "growth within the attack is not a second answer")
+    runner.expect(repeated.allowsAnswer(for: c, rms: 0.030), "a different target does not require a pause")
+
     let build = LearningQuestions.make(mode: .build, difficulty: .beginner, count: 1,
                                       tuning: .standardGuitar, capo: 2, chordRange: [c], seed: 7)
     runner.equal(build.first?.requiredPitchClasses, Set([2, 6, 9]), "Build the Chord requires all sounding notes")

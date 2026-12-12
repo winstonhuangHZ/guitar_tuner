@@ -177,9 +177,14 @@ final class AnalysisPipeline: @unchecked Sendable {
         onReading?(reading)
         #if canImport(AVFoundation)
         if let rawLevelProbe, let filteredLevelProbe, frameIndex.isMultiple(of: 4) {
+            let stringID: Int?
+            if case let .string(string) = reading.target?.kind { stringID = string.id }
+            else { stringID = nil }
             TunerLog.trace("input levels t=\(now) raw=\(rawLevelProbe.drain()) eq=\(filteredLevelProbe.drain()) "
                 + "ringRMS=\(analysis.rms) ringPeak=\(frame.reduce(Float.zero) { max($0, abs($1)) }) samples=\(count) "
-                + "floor=\(pitchTracker.noiseFloor.floor / pitchTracker.inputGain) gain=\(pitchTracker.inputGain) gate=\(analysis.gate) rawHz=\(analysis.frequency ?? 0) held=\(reading.isHeld)")
+                + "floor=\(pitchTracker.noiseFloor.floor / pitchTracker.inputGain) gain=\(pitchTracker.inputGain) gate=\(analysis.gate) rawHz=\(analysis.frequency ?? 0) "
+                + "stableHz=\(reading.frequency ?? 0) targetMIDI=\(reading.target?.note.midiNumber ?? -1) "
+                + "stringID=\(stringID ?? -1) cents=\(reading.cents ?? .nan) held=\(reading.isHeld)")
         }
         #endif
 

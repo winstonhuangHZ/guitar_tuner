@@ -414,6 +414,7 @@
 "String %@, fret %@" = "第 %1$@ 弦，第 %2$@ 品";
 "String" = "琴弦";
 "Strongest partial: %@" = "最强分音：%@";
+"Strum the chord again" = "再弹一次这个和弦";
 "Study strategy" = "练习策略";
 "Suspended 2nd" = "挂二和弦";
 "Suspended 4th" = "挂四和弦";
