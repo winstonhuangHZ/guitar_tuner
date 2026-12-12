@@ -264,6 +264,8 @@ public final class TunerController {
     let settingsStore: SettingsStore
     var tunerSettings = TunerSettings.default
     var historyStore: TuningHistoryStore
+    let asyncHistory: AsyncTuningHistory
+    var historySummaryGeneration = 0
     var lastHistorySample: TuningSample?
     var settingsSaveTask: Task<Void, Never>?
     var trainer: ProgressionTrainer = ProgressionTrainer(
@@ -285,6 +287,7 @@ public final class TunerController {
     public init(settingsStore: SettingsStore = SettingsStore(), historyStore: TuningHistoryStore = TuningHistoryStore()) {
         self.settingsStore = settingsStore
         self.historyStore = historyStore
+        self.asyncHistory = AsyncTuningHistory(store: historyStore)
         let settings = settingsStore.load()
         self.tunerSettings = settings
         self.previousTuning = settings.previousPreset
@@ -637,11 +640,11 @@ public final class TunerController {
         reading = newReading
         updateStringSuggestion(newReading)
         if isRunning {
-            hasAudioFrames = true
-            audioDiagnostic = nil
+            if !hasAudioFrames { hasAudioFrames = true }
+            if audioDiagnostic != nil { audioDiagnostic = nil }
         }
         if let target = newReading.target {
-            lastStableTarget = target
+            if lastStableTarget != target { lastStableTarget = target }
         }
         appendHistoryPoint(cents: newReading.cents, isHeld: newReading.isHeld)
         updateHaptics(isInTune: newReading.isInTune)
@@ -649,7 +652,8 @@ public final class TunerController {
     }
 
     private func updateStringSuggestion(_ reading: TunerReading) {
-        suggestedString = nil
+        var suggestion: InstrumentString?
+        defer { if suggestedString != suggestion { suggestedString = suggestion } }
         guard capoFret == 0, case .automatic = stringSelection, let previousTuning,
               previousTuning.strings.count == preset.strings.count,
               !reading.isHeld, let frequency = reading.frequency, frequency.isFinite,
@@ -661,7 +665,7 @@ public final class TunerController {
         guard let target = TuningSuggestion.guess(frequency: frequency, previous: previousTuning,
             current: preset, completed: completedStringIDs, referencePitch: referencePitch),
             reading.target?.id != "string-\(target.id)" else { return }
-        suggestedString = target
+        suggestion = target
     }
 
     /// A chroma frame arrived: identify the chord and score it against the practice target.

@@ -345,11 +345,19 @@ public extension TunerController {
     }
 
     func refreshHistorySummary() {
-        tuningHistorySummary = historyStore.summary()
+        historySummaryGeneration += 1
+        let generation = historySummaryGeneration
+        asyncHistory.summary { [weak self] summary in
+            Task { @MainActor in
+                guard let self, self.historySummaryGeneration == generation else { return }
+                self.tuningHistorySummary = summary
+            }
+        }
     }
 
     func clearTuningHistory() {
-        historyStore.clear()
+        historySummaryGeneration += 1
+        asyncHistory.clear()
         lastHistorySample = nil
         tuningHistorySummary = .empty
     }
@@ -405,7 +413,7 @@ public extension TunerController {
             referencePitch: selection.referencePitch
         )
         lastHistorySample = sample
-        historyStore.append(contentsOf: [sample])
+        asyncHistory.append(sample)
 
         historyRecordCount += 1
         if historyRecordCount % 60 == 0 {

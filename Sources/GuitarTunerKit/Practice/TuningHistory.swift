@@ -111,7 +111,7 @@ public struct TuningHistoryStore: @unchecked Sendable {
         try? fileManager.removeItem(at: url)
     }
 
-    private func save(_ samples: [TuningSample]) {
+    func save(_ samples: [TuningSample]) {
         do {
             try fileManager.createDirectory(
                 at: url.deletingLastPathComponent(),
@@ -125,7 +125,11 @@ public struct TuningHistoryStore: @unchecked Sendable {
     }
 
     public func summary(since: TimeInterval? = nil) -> TuningHistorySummary {
-        var samples = load()
+        summary(samples: load(), since: since)
+    }
+
+    func summary(samples allSamples: [TuningSample], since: TimeInterval? = nil) -> TuningHistorySummary {
+        var samples = allSamples
         if let since {
             samples = samples.filter { $0.timestamp >= since }
         }
