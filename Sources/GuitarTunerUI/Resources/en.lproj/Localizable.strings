@@ -7,6 +7,7 @@
 "%.1f s" = "%.1f s";
 "%.2f Hz" = "%.2f Hz";
 "%@ (default)" = "%@ (default)";
+"%@ shape" = "%@ shape";
 "%@ / %@ correct · %@ skipped · %@ replays" = "%@ / %@ correct · %@ skipped · %@ replays";
 "%@ / %@ correct · %@ skipped" = "%@ / %@ correct · %@ skipped";
 "%@ / %@ taps" = "%@ / %@ taps";

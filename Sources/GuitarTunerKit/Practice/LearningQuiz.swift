@@ -13,6 +13,7 @@ public enum LearningMode: String, CaseIterable, Identifiable, Codable, Sendable 
     public var id: Self { self }
     public var usesChordInput: Bool { self == .play || self == .switching }
     public var usesMicrophone: Bool { usesChordInput || self == .pitchMatch }
+    public var requiresSilenceBeforeAnswer: Bool { self == .switching || self == .pitchMatch }
     public static let games: [Self] = [.name, .shape, .play, .memory, .build, .switching, .fretboard]
     public static let earTraining: [Self] = [.sharpFlat, .interval, .quality, .scale, .relative, .progression, .pitchMatch, .rhythm]
 }
@@ -37,6 +38,12 @@ public struct LearningQuestion: Codable, Equatable, Sendable {
     public var tapOffsets: [Int]?
     public var promptKey: String?
     public var promptArguments: [String]?
+
+    public func matchesDetectedChord(_ detection: ChordDetection, capo: Int) -> Bool {
+        guard let diagram, !detection.chroma.isSilent, let detected = detection.best else { return false }
+        return detected.root == InstrumentCalculations.transpose(diagram.root, by: capo)
+            && detected.quality == diagram.quality
+    }
 
     public static func chordReference(_ notes: [Int]) -> Self {
         var item = Self(prompt: "", choices: [], correct: 0, explanation: "",

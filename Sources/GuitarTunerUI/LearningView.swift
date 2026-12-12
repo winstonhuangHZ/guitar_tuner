@@ -254,7 +254,25 @@ struct LearningView: View {
             ProgressView(value: Double(index), total: Double(questions.count))
                 .tint(TunerTheme.accent)
             if activeSince != nil {
-                Text(selection == .memory && memoryVisible ? ToolkitStrings.text("Memorize this shape") : localizedPrompt(item)).toolkitPageTitle()
+                if selection == .play, let diagram = item.diagram {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(ToolkitStrings.text("Play the Chord"))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        Text(item.explanation)
+                            .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                        if controller.capoFret > 0 {
+                            Text(ToolkitStrings.format("%@ shape", diagram.name))
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(localizedPrompt(item))
+                    .accessibilityAddTraits(.isHeader)
+                } else {
+                    Text(selection == .memory && memoryVisible ? ToolkitStrings.text("Memorize this shape") : localizedPrompt(item)).toolkitPageTitle()
+                }
                 if let diagram = item.diagram, selection.usesChordInput ? showShape : selection != .memory || memoryVisible {
                     ChordDiagramView(voicing: diagram, revealsName: false)
                         .frame(height: 180).frame(maxWidth: .infinity).tunerInset()
@@ -474,6 +492,8 @@ struct LearningView: View {
             } else {
                 outcome = reading.rms >= reading.gate && reading.rms > 0 ? "Uncertain" : "No signal"
             }
+        } else if selection == .play, item.matchesDetectedChord(controller.chordDetection, capo: controller.capoFret) {
+            outcome = "Correct"
         } else {
             guard let diagram = item.diagram else { return }
             let shift = controller.capoFret
@@ -582,7 +602,7 @@ struct LearningView: View {
             activeSince = .now
             feedbackStarted = nil
         }
-        waitingForSilence = selection.usesMicrophone
+        waitingForSilence = selection.requiresSilenceBeforeAnswer
         buildNotes = []
         tapTimes = []
         canTapRhythm = false
@@ -640,7 +660,7 @@ struct LearningView: View {
         hadUncertainty = false
         confirmationTimes = []
         questionStarted = 0
-        waitingForSilence = selection.usesMicrophone
+        waitingForSilence = selection.requiresSilenceBeforeAnswer
         buildNotes = []
         tapTimes = []
         canTapRhythm = false
@@ -674,7 +694,7 @@ struct LearningView: View {
         let playbackRun = run
         if selection.usesChordInput {
             playingChordReference = true
-            waitingForSilence = true
+            waitingForSilence = selection.requiresSilenceBeforeAnswer
             evidenceStart = nil
             feedback = "Playing reference"
         }
@@ -689,8 +709,16 @@ struct LearningView: View {
                     try await Task.sleep(for: .seconds(item.beatSeconds))
                     guard !Task.isCancelled, run == playbackRun else { return }
                     controller.stopLearningAudio(owner: captureOwner)
+                    if selection == .play {
+                        // Let the captured reference leave the chroma window before scoring again.
+                        let range = ChromaAnalyzer.midiRange(for: controller.preset, capoFret: controller.capoFret)
+                        let samples = ChromaAnalyzer.recommendedWindowSize(forFirstMIDINote: range.lowerBound)
+                        let sampleRate = controller.sampleRate > 0 ? controller.sampleRate : 44_100
+                        try await Task.sleep(for: .seconds(Double(samples) / sampleRate + 0.1))
+                        guard !Task.isCancelled, run == playbackRun else { return }
+                    }
                     playingChordReference = false
-                    feedback = "Mute the strings, then play"
+                    feedback = waitingForSilence ? "Mute the strings, then play" : "Listening…"
                 }
                 if item.tapOffsets != nil {
                     try await Task.sleep(for: .seconds(item.beatSeconds * Double(item.audio.count)))

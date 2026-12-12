@@ -49,6 +49,24 @@ func runLearningChecks(_ runner: CheckRunner) {
     let single = LearningQuestions.make(mode: .play, difficulty: .beginner, count: 3,
                                        tuning: .standardGuitar, capo: 2, chordRange: [c], seed: 7)
     runner.equal(single.map(\.explanation), ["D", "D", "D"], "single target and capo sounding name")
+    runner.expect(!LearningMode.play.requiresSilenceBeforeAnswer, "Play the Chord listens without waiting for silence")
+    runner.expect(LearningMode.switching.requiresSilenceBeforeAnswer, "chord switching keeps its transition rule")
+    if let item = single.first {
+        let detector = ChordDetector()
+        let cMajor = detector.detect(ChromaProfile(
+            weights: (0..<12).map { [0, 4, 7].contains($0) ? 1.0 : 0 }, isSilent: false
+        ))
+        let dMajor = detector.detect(ChromaProfile(
+            weights: (0..<12).map { [2, 6, 9].contains($0) ? 1.0 : 0 }, isSilent: false
+        ))
+        let dMinor = detector.detect(ChromaProfile(
+            weights: (0..<12).map { [2, 5, 9].contains($0) ? 1.0 : 0 }, isSilent: false
+        ))
+        runner.expect(item.matchesDetectedChord(dMajor, capo: 2), "recognized sounding chord passes directly")
+        runner.expect(!item.matchesDetectedChord(cMajor, capo: 2), "untransposed shape is not the sounding target")
+        runner.expect(!item.matchesDetectedChord(dMinor, capo: 2), "wrong chord quality does not pass")
+        runner.expect(!item.matchesDetectedChord(.none, capo: 2), "silence does not pass")
+    }
     let build = LearningQuestions.make(mode: .build, difficulty: .beginner, count: 1,
                                       tuning: .standardGuitar, capo: 2, chordRange: [c], seed: 7)
     runner.equal(build.first?.requiredPitchClasses, Set([2, 6, 9]), "Build the Chord requires all sounding notes")
