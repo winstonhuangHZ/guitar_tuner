@@ -47,72 +47,16 @@ public struct TunerGaugeView: View {
             let radius = side / 2 - 8
 
             ZStack {
-                Canvas { context, _ in
-                    drawScale(in: context, center: center, radius: radius)
-                }
+                GaugeScale(center: center, radius: radius, rangeCents: rangeCents,
+                           sweepDegrees: sweepDegrees, toleranceCents: toleranceCents,
+                           inTune: direction == .inTune)
+                    .equatable()
                 spoke(radius: radius)
                 readout(radius: radius)
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
         .aspectRatio(1, contentMode: .fit)
-    }
-
-    // MARK: - Scale
-
-    private func drawScale(in context: GraphicsContext, center: CGPoint, radius: Double) {
-        let topAngle = -90.0
-        let startAngle = topAngle - sweepDegrees
-        let endAngle = topAngle + sweepDegrees
-
-        // Track.
-        let track = arcPath(center: center, radius: radius, from: startAngle, to: endAngle)
-        context.stroke(
-            track,
-            with: .color(TunerTheme.track),
-            style: StrokeStyle(lineWidth: radius * 0.075, lineCap: .round)
-        )
-
-        // In-tune window.
-        let zone = arcPath(
-            center: center,
-            radius: radius,
-            from: angle(forCents: -toleranceCents),
-            to: angle(forCents: toleranceCents)
-        )
-        context.stroke(
-            zone,
-            with: .color(TunerTheme.inTune.opacity(direction == .inTune ? 0.95 : 0.30)),
-            style: StrokeStyle(lineWidth: radius * 0.075, lineCap: .butt)
-        )
-
-        // Ticks and labels every 5 / 10 cents.
-        for step in stride(from: -Int(rangeCents), through: Int(rangeCents), by: 5) {
-            let isMajor = step % 10 == 0
-            let tickAngle = angle(forCents: Double(step))
-            let outer = point(angle: tickAngle, radius: radius - radius * 0.055, center: center)
-            let inner = point(
-                angle: tickAngle,
-                radius: radius - radius * (isMajor ? 0.145 : 0.105),
-                center: center
-            )
-            var tick = Path()
-            tick.move(to: inner)
-            tick.addLine(to: outer)
-            context.stroke(
-                tick,
-                with: .color(Color.primary.opacity(isMajor ? 0.42 : 0.15)),
-                style: StrokeStyle(lineWidth: isMajor ? 2 : 1, lineCap: .round)
-            )
-
-            if isMajor {
-                let labelPoint = point(angle: tickAngle, radius: radius - radius * 0.235, center: center)
-                let label = Text("\(abs(step))")
-                    .font(.system(size: max(9, radius * 0.075), weight: .medium, design: .rounded))
-                    .foregroundStyle(Color.primary.opacity(step == 0 ? 0.70 : 0.32))
-                context.draw(label, at: labelPoint, anchor: .center)
-            }
-        }
     }
 
     // MARK: - Needle
@@ -132,7 +76,6 @@ public struct TunerGaugeView: View {
                 )
                 .frame(width: radius * 0.115, height: length)
                 .offset(y: -(inset + length / 2))
-                .shadow(color: tone.opacity(direction == .inTune ? 0.85 : 0.45), radius: radius * 0.06)
         }
         .frame(width: radius * 2, height: radius * 2)
         .rotationEffect(.degrees(needleAngle))
@@ -213,6 +156,80 @@ public struct TunerGaugeView: View {
         default: "th"
         }
         return "\(value)\(suffix)"
+    }
+
+
+}
+
+private struct GaugeScale: View, Equatable {
+    let center: CGPoint
+    let radius: Double
+    let rangeCents: Double
+    let sweepDegrees: Double
+    let toleranceCents: Double
+    let inTune: Bool
+
+    var body: some View {
+        Canvas { context, _ in
+            drawScale(in: context, center: center, radius: radius)
+        }
+    }
+
+    // MARK: - Scale
+
+    private func drawScale(in context: GraphicsContext, center: CGPoint, radius: Double) {
+        let topAngle = -90.0
+        let startAngle = topAngle - sweepDegrees
+        let endAngle = topAngle + sweepDegrees
+
+        // Track.
+        let track = arcPath(center: center, radius: radius, from: startAngle, to: endAngle)
+        context.stroke(
+            track,
+            with: .color(TunerTheme.track),
+            style: StrokeStyle(lineWidth: radius * 0.075, lineCap: .round)
+        )
+
+        // In-tune window.
+        let zone = arcPath(
+            center: center,
+            radius: radius,
+            from: angle(forCents: -toleranceCents),
+            to: angle(forCents: toleranceCents)
+        )
+        context.stroke(
+            zone,
+            with: .color(TunerTheme.inTune.opacity(inTune ? 0.95 : 0.30)),
+            style: StrokeStyle(lineWidth: radius * 0.075, lineCap: .butt)
+        )
+
+        // Ticks and labels every 5 / 10 cents.
+        for step in stride(from: -Int(rangeCents), through: Int(rangeCents), by: 5) {
+            let isMajor = step % 10 == 0
+            let tickAngle = angle(forCents: Double(step))
+            let outer = point(angle: tickAngle, radius: radius - radius * 0.055, center: center)
+            let inner = point(
+                angle: tickAngle,
+                radius: radius - radius * (isMajor ? 0.145 : 0.105),
+                center: center
+            )
+            var tick = Path()
+            tick.move(to: inner)
+            tick.addLine(to: outer)
+            context.stroke(
+                tick,
+                with: .color(Color.primary.opacity(isMajor ? 0.42 : 0.15)),
+                style: StrokeStyle(lineWidth: isMajor ? 2 : 1, lineCap: .round)
+            )
+
+            if isMajor {
+                let labelPoint = point(angle: tickAngle, radius: radius - radius * 0.235, center: center)
+                let label = Text("\(abs(step))")
+                    .font(.system(size: max(9, radius * 0.075), weight: .medium, design: .rounded))
+                    .foregroundStyle(Color.primary.opacity(step == 0 ? 0.70 : 0.32))
+                context.draw(label, at: labelPoint, anchor: .center)
+            }
+        }
     }
 
     // MARK: - Geometry helpers

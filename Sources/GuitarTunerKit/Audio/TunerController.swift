@@ -90,6 +90,7 @@ public final class TunerController {
 
     public private(set) var status: Status = .idle
     public private(set) var reading: TunerReading = .idle
+    public private(set) var detectedStringID: Int?
     public private(set) var permission: MicrophonePermissionStatus = .undetermined
     /// True once the analysis loop has delivered frames since the last start.
     public private(set) var hasAudioFrames = false
@@ -638,6 +639,13 @@ public final class TunerController {
 
     private func apply(reading newReading: TunerReading) {
         reading = newReading
+        let stringID: Int?
+        if case let .string(string) = newReading.target?.kind {
+            stringID = string.id
+        } else {
+            stringID = nil
+        }
+        if detectedStringID != stringID { detectedStringID = stringID }
         updateStringSuggestion(newReading)
         if isRunning {
             if !hasAudioFrames { hasAudioFrames = true }

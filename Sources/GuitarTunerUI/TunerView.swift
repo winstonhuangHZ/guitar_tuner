@@ -50,7 +50,7 @@ public struct TunerView: View {
                         preset: controller.preset,
                         selection: controller.stringSelection,
                         referencePitch: controller.referencePitch,
-                        detectedStringID: controller.reading.target?.kind.string?.id,
+                        detectedStringID: controller.detectedStringID,
                         onSelect: { controller.stringSelection = $0 }
                     )
                     .tunerCard()
@@ -133,6 +133,7 @@ public struct TunerView: View {
 
     #if os(macOS)
     private var macLayout: some View {
+        GeometryReader { geometry in
         ScrollView {
             VStack(spacing: 16) {
                 HStack {
@@ -141,13 +142,14 @@ public struct TunerView: View {
                         .buttonStyle(ToolkitButtonStyle())
                 }
                 if let message = statusMessage { statusBanner(message) }
-                ViewThatFits(in: .horizontal) {
+                if geometry.size.width >= 710 {
                     HStack(alignment: .top, spacing: 18) {
                         MacLiveTunerPanel(controller: controller, wantsCapture: $wantsCapture, owner: captureOwner)
                             .frame(minWidth: 380, maxWidth: .infinity)
                         TunerControlsView(controller: controller).tunerCard()
                             .frame(minWidth: 250, idealWidth: 290, maxWidth: 330)
                     }
+                } else {
                     VStack(spacing: 16) {
                         MacLiveTunerPanel(controller: controller, wantsCapture: $wantsCapture, owner: captureOwner)
                         TunerControlsView(controller: controller).tunerCard()
@@ -157,6 +159,7 @@ public struct TunerView: View {
             .padding(TunerTheme.pageInset)
             .frame(maxWidth: 1120)
             .frame(maxWidth: .infinity, alignment: .topLeading)
+        }
         }
     }
     #endif
@@ -363,14 +366,23 @@ private struct MacLiveTunerPanel: View {
                 }.font(.caption)
             }
             TunerPrimaryButton(controller: controller, wantsCapture: $wantsCapture, owner: owner)
-            StringPickerView(preset: controller.preset, selection: controller.stringSelection,
-                             referencePitch: controller.referencePitch,
-                             detectedStringID: controller.reading.target?.kind.string?.id,
-                             onSelect: { controller.stringSelection = $0 }).tunerCard()
+            LiveStringPicker(controller: controller)
         }
     }
 }
 #endif
+
+private struct LiveStringPicker: View {
+    var controller: TunerController
+
+    var body: some View {
+        StringPickerView(preset: controller.preset, selection: controller.stringSelection,
+                         referencePitch: controller.referencePitch,
+                         detectedStringID: controller.detectedStringID,
+                         onSelect: { controller.stringSelection = $0 })
+            .tunerCard()
+    }
+}
 
 private struct TunerLiveGauge: View {
     var controller: TunerController
