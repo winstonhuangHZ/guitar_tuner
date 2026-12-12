@@ -169,6 +169,32 @@ func runAdaptiveGateChecks(_ runner: CheckRunner) {
     }
     runner.less(estimator.floor, 0.001, "the floor follows the room down again")
 
+    // Live calibration must keep an independent acquisition and sustain gate.
+    // Use the same 50 ms ticks and post-EQ RMS range as the quiet-mic replay.
+    var tracker = CalibratedPitchTracker()
+    var detector = PitchDetector()
+    var random = CheckSignals.Random(seed: 2407)
+    var time = 0.0
+    func feed(frequency: Double = 0, amplitude: Double = 0) -> StabilizedPitch {
+        time += PitchDetectionConfiguration.liveUpdateInterval
+        let frame = (0..<4096).map { index in
+            Float(amplitude * sin(2 * .pi * frequency * Double(index) / 48_000) + 0.000031 * random.nextBipolar())
+        }
+        return tracker.process(frame, sampleRate: 48_000, time: time, detector: &detector)
+    }
+    let room = (0..<24).map { _ in feed() }
+    runner.expect(room.allSatisfy { $0.frequency == nil }, "quiet-room calibration does not produce pitch")
+    runner.greater(tracker.inputGain, 10, "quiet input is calibrated from measured room level")
+    let bursts = (0..<3).map { _ in feed(frequency: 190, amplitude: 0.0003) }
+    runner.expect(bursts.allSatisfy { $0.frequency == nil }, "a brief quiet periodic burst cannot acquire")
+    _ = feed()
+    let weakString = (0..<6).map { _ in feed(frequency: 110, amplitude: 0.00014) }
+    runner.near(weakString.last?.frequency ?? 0, 110, accuracy: 1, "a sustained weak guitar pitch acquires")
+    let tail = feed(frequency: 110, amplitude: 0.000063)
+    runner.expect(!tail.isHeld && tail.frequency != nil, "a coherent decaying tail remains a live reading")
+    let wrongString = feed(frequency: 220, amplitude: 0.000063)
+    runner.expect(wrongString.isHeld, "the sustain gate cannot switch to another quiet note")
+
     // MARK: Repeated plucks keep working
 
     let plucks = 8

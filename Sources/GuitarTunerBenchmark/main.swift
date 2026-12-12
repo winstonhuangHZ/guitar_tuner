@@ -51,6 +51,8 @@ var detector = PitchDetector(configuration: config)
 let gateMultiplier = CommandLine.arguments.count >= 6 ? (Double(CommandLine.arguments[5]) ?? -1) : NoiseFloorEstimator().multiplier
 guard (2...8).contains(gateMultiplier) else { fatalError("Gate multiplier must be between 2 and 8") }
 var gate = NoiseFloorEstimator(multiplier: gateMultiplier)
+var calibratedTracker = CalibratedPitchTracker(noiseMultiplier: gateMultiplier)
+let historicalGate = ProcessInfo.processInfo.environment["GUITAR_TUNER_BENCHMARK_BASELINE"] == "1"
 let runBend = CommandLine.arguments.count >= 7 && CommandLine.arguments[6] == "bend"
 var bend = BendSession()
 if CommandLine.arguments.count >= 8 {
@@ -97,11 +99,17 @@ while frames < file.length {
     let n = ring.latest(count: min(windowSize, ring.availableSampleCount), into: &snapshot)
     guard n >= config.minimumSampleCount else { continue }
     let pitchStart = DispatchTime.now().uptimeNanoseconds
-    let analysis = detector.analyze(samples: snapshot, sampleRate: sampleRate, gate: gate.gate,
-        minimumClarity: stabilizer.isTracking ? config.retentionClarity : config.minimumClarity)
-    gate.update(rms: analysis.rms, isSignalPresent: analysis.frequency != nil)
     let time = Double(frames) / sampleRate
-    let stable = stabilizer.process(analysis, at: time)
+    let stable: StabilizedPitch
+    if historicalGate {
+        let analysis = detector.analyze(samples: snapshot, sampleRate: sampleRate, gate: gate.gate,
+            minimumClarity: stabilizer.isTracking ? config.retentionClarity : config.minimumClarity)
+        gate.update(rms: analysis.rms, isSignalPresent: analysis.frequency != nil)
+        stable = stabilizer.process(analysis, at: time)
+    } else {
+        stable = calibratedTracker.process(snapshot, sampleRate: sampleRate, time: time, detector: &detector)
+    }
+    let analysis = stable.analysis
     let reading = evaluator.evaluate(stable, selection: selection, timestamp: time)
     let chromaticReading = chromaticEvaluator.evaluate(stable, selection: chromaticSelection, timestamp: time)
     if runBend {

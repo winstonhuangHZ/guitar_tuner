@@ -488,3 +488,6 @@
 "½ step" = "½ step";
 "Stop the metronome to detect your guitar" = "Stop the metronome to detect your guitar";
 "No stable pitch" = "No stable pitch";
+"Microphone access is pending. Allow access, then try again." = "Microphone access is pending. Allow access, then try again.";
+"Voice Isolation is on. Switch the microphone to Standard to hear the guitar." = "Voice Isolation is on. Switch the microphone to Standard to hear the guitar.";
+"Microphone modes" = "Microphone modes";

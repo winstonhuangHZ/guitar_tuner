@@ -73,6 +73,24 @@ public enum AudioInputDevices {
         return status == noErr
     }
 
+    static func captureRoute(on unit: AudioUnit?) -> String {
+        guard let unit else { return "no input audio unit" }
+        var device = AudioDeviceID(0)
+        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+        let status = AudioUnitGetProperty(unit, kAudioOutputUnitProperty_CurrentDevice,
+                                          kAudioUnitScope_Global, 0, &device, &size)
+        guard status == noErr else { return "unavailable (\(status))" }
+        let gain = (0...inputChannelCount(of: device)).compactMap { channel -> String? in
+            var address = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyVolumeScalar,
+                mScope: kAudioDevicePropertyScopeInput, mElement: UInt32(channel))
+            var value: Float32 = 0
+            var size = UInt32(MemoryLayout<Float32>.size)
+            guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &value) == noErr else { return nil }
+            return "\(channel):\(value)"
+        }.joined(separator: ",")
+        return "\(deviceName(for: device) ?? "unknown") uid=\(deviceUID(for: device) ?? "unknown") id=\(device) gain=\(gain)"
+    }
+
     private static func macInputDevices() -> [AudioInputDevice] {
         let defaultDevice = defaultInputDeviceID()
         return allDeviceIDs().compactMap { device in

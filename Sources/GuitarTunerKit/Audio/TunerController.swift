@@ -106,6 +106,7 @@ public final class TunerController {
     public private(set) var hasAudioFrames = false
     /// Set when the engine runs but nothing ever arrives, with a hint about why.
     public private(set) var audioDiagnostic: String?
+    public private(set) var isVoiceIsolationActive = false
     public private(set) var sampleRate: Double = 0
     public private(set) var history: [HistorySample] = []
     /// FFT display data for the spectrum view (updated at 10 Hz).
@@ -291,9 +292,11 @@ public final class TunerController {
     private let observerToken = NotificationToken()
     private var isEQAttached = false
     private var isTapInstalled = false
+    private var isRawProbeInstalled = false
     private var nextHistoryID = 0
     private var wasInTune = false
     private var watchdogTask: Task<Void, Never>?
+    @ObservationIgnored private var microphoneModeTask: Task<Void, Never>?
 
     public init(settingsStore: SettingsStore = SettingsStore(), historyStore: TuningHistoryStore = TuningHistoryStore()) {
         self.settingsStore = settingsStore
@@ -517,15 +520,20 @@ public final class TunerController {
             return
         }
 
-        // Granted — or still undetermined after the permission request timed out. In the
-        // second case the capture attempt itself is the source of truth: if access is
-        // really blocked the engine reports it, and if it is not, the user gets a working
-        // tuner instead of a UI stuck on "waiting".
+        // Access can remain undecided while the system prompt is on screen.
+        // Opening the hardware in that state can block inside AVAudioEngine.inputNode.
+        guard permission == .granted else {
+            status = .idle
+            audioDiagnostic = "Microphone access is pending. Allow access, then try again."
+            return
+        }
+
         do {
             try startEngine()
             pipeline.start()
             status = .running
             startAudioWatchdog()
+            watchMicrophoneMode()
             TunerLog.trace("engine running at \(sampleRate) Hz, \(activeProfile.minFrequency)–\(activeProfile.maxFrequency) Hz search range")
         } catch {
             stopEngine()
@@ -538,6 +546,9 @@ public final class TunerController {
         captureGeneration = UUID()
         watchdogTask?.cancel()
         watchdogTask = nil
+        microphoneModeTask?.cancel()
+        microphoneModeTask = nil
+        isVoiceIsolationActive = false
         pipeline.stop()
         stopEngine()
         status = .idle
@@ -575,6 +586,34 @@ public final class TunerController {
                 app bundle with Scripts/make-macos-app.sh and open it from there.
                 """
         }
+    }
+
+    public func openMicrophoneModes() {
+        #if os(macOS) || os(iOS)
+        AVCaptureDevice.showSystemUserInterface(.microphoneModes)
+        #endif
+    }
+
+    private func watchMicrophoneMode() {
+        #if os(macOS) || os(iOS)
+        microphoneModeTask?.cancel()
+        updateMicrophoneMode()
+        microphoneModeTask = Task { [weak self] in
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                guard let self, self.isRunning else { return }
+                self.updateMicrophoneMode()
+            }
+        }
+        #endif
+    }
+
+    private func updateMicrophoneMode() {
+        #if os(macOS) || os(iOS)
+        let mode = AVCaptureDevice.activeMicrophoneMode
+        let isolation = mode == .voiceIsolation
+        if isVoiceIsolationActive != isolation { isVoiceIsolationActive = isolation }
+        #endif
     }
 
     // MARK: - Settings plumbing
@@ -746,11 +785,16 @@ public final class TunerController {
     /// arrives, and the app dies the moment the microphone starts delivering audio.
     /// Building the closure in a `nonisolated` function keeps it unisolated.
     private nonisolated static func makeTapHandler(
-        _ ringBuffer: AudioSampleRingBuffer
+        _ ringBuffer: AudioSampleRingBuffer, probe: InputLevelProbe?
     ) -> AVAudioNodeTapBlock {
         { buffer, _ in
+            probe?.measure(buffer)
             ringBuffer.append(buffer)
         }
+    }
+
+    private nonisolated static func makeInputProbeHandler(_ probe: InputLevelProbe) -> AVAudioNodeTapBlock {
+        { buffer, _ in probe.measure(buffer) }
     }
 
     /// Same reasoning as `makeTapHandler`: build the observer closure outside the main
@@ -850,11 +894,25 @@ public final class TunerController {
         engine.prepare()
         playback.attach(to: engine, sampleRate: outputSampleRate)
 
+        let rawProbe = TunerLog.isEnabled ? InputLevelProbe(channelCount: Int(format.channelCount)) : nil
+        let filteredProbe = TunerLog.isEnabled ? InputLevelProbe(channelCount: Int(format.channelCount)) : nil
+        if let rawProbe {
+            input.installTap(onBus: 0, bufferSize: 2048, format: nil, block: Self.makeInputProbeHandler(rawProbe))
+            isRawProbeInstalled = true
+        }
+        pipeline.setLevelProbes(raw: rawProbe, filtered: filteredProbe)
+        #if os(macOS)
+        if TunerLog.isEnabled {
+            let route = AudioInputDevices.captureRoute(on: input.audioUnit)
+            TunerLog.trace("capture route=\(route) requested=\(inputDeviceID ?? "default") micMode=\(AVCaptureDevice.activeMicrophoneMode.rawValue)")
+        }
+        #endif
+
         eqNode.installTap(
             onBus: 0,
             bufferSize: 2048,
             format: format,
-            block: Self.makeTapHandler(ringBuffer)
+            block: Self.makeTapHandler(ringBuffer, probe: filteredProbe)
         )
         isTapInstalled = true
 
@@ -874,6 +932,10 @@ public final class TunerController {
     }
 
     private func tearDownGraph() {
+        if isRawProbeInstalled {
+            engine.inputNode.removeTap(onBus: 0)
+            isRawProbeInstalled = false
+        }
         if isTapInstalled {
             eqNode.removeTap(onBus: 0)
             isTapInstalled = false
@@ -928,7 +990,9 @@ public final class TunerController {
         guard isRunning, !engine.isRunning else { return }
         do {
             try startEngine()
+            updateMicrophoneMode()
         } catch {
+            isVoiceIsolationActive = false
             pipeline.stop()
             stopEngine()
             status = .failed(error.localizedDescription)

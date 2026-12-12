@@ -35,6 +35,7 @@ public struct TunerView: View {
                     if let message = statusMessage {
                         statusBanner(message)
                     }
+                    VoiceIsolationNotice(controller: controller)
                     TunerLiveGauge(controller: controller)
                     if let suggestion = controller.suggestedString {
                         HStack {
@@ -142,6 +143,7 @@ public struct TunerView: View {
                         .buttonStyle(ToolkitButtonStyle())
                 }
                 if let message = statusMessage { statusBanner(message) }
+                VoiceIsolationNotice(controller: controller)
                 if geometry.size.width >= 710 {
                     HStack(alignment: .top, spacing: 18) {
                         MacLiveTunerPanel(controller: controller, wantsCapture: $wantsCapture, owner: captureOwner)

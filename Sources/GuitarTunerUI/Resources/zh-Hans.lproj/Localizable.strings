@@ -488,3 +488,6 @@
 "½ step" = "半音";
 "Stop the metronome to detect your guitar" = "请停止节拍器以识别吉他音高";
 "No stable pitch" = "未识别到稳定音高";
+"Microphone access is pending. Allow access, then try again." = "正在等待麦克风授权。请允许访问后重试。";
+"Voice Isolation is on. Switch the microphone to Standard to hear the guitar." = "语音突显已开启。请把麦克风模式切到「标准」，以免吉他声被压低。";
+"Microphone modes" = "麦克风模式";

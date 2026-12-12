@@ -10,9 +10,8 @@ final class AnalysisPipeline: @unchecked Sendable {
     private let updateInterval: TimeInterval
 
     private var detector: PitchDetector
-    private var stabilizer: PitchStabilizer
+    private var pitchTracker = CalibratedPitchTracker()
     private var evaluator: TunerEvaluator
-    private var noiseFloor: NoiseFloorEstimator
     private let spectrumAnalyzer = SpectrumAnalyzer()
     private let chromaAnalyzer = ChromaAnalyzer()
     private var selection: TuningSelection
@@ -21,6 +20,18 @@ final class AnalysisPipeline: @unchecked Sendable {
     private var frameIndex = 0
     private var showsSpectrum = true
     private var analyzesChroma = true
+
+    #if canImport(AVFoundation)
+    private var rawLevelProbe: InputLevelProbe?
+    private var filteredLevelProbe: InputLevelProbe?
+
+    func setLevelProbes(raw: InputLevelProbe?, filtered: InputLevelProbe?) {
+        queue.async { [weak self] in
+            self?.rawLevelProbe = raw
+            self?.filteredLevelProbe = filtered
+        }
+    }
+    #endif
 
     private var timer: DispatchSourceTimer?
     private var isRunning = false
@@ -41,9 +52,7 @@ final class AnalysisPipeline: @unchecked Sendable {
         self.selection = selection
         self.updateInterval = max(0.02, updateInterval)
         self.detector = PitchDetector()
-        self.stabilizer = PitchStabilizer()
         self.evaluator = TunerEvaluator()
-        self.noiseFloor = NoiseFloorEstimator()
         updateProfileLocked(AnalysisProfile.make(inputMode: .microphone, selection: selection))
     }
 
@@ -94,7 +103,7 @@ final class AnalysisPipeline: @unchecked Sendable {
             )
             if presetChanged || referenceChanged {
                 self.evaluator.reset()
-                self.stabilizer.reset()
+                self.pitchTracker.resetPitch()
             }
             self.updateProfileLocked(profile)
         }
@@ -109,7 +118,7 @@ final class AnalysisPipeline: @unchecked Sendable {
 
     func setNoiseGateMultiplier(_ multiplier: Double) {
         queue.async { [weak self] in
-            self?.noiseFloor.multiplier = min(max(multiplier, 2), 8)
+            self?.pitchTracker.setNoiseMultiplier(multiplier)
         }
     }
 
@@ -134,9 +143,8 @@ final class AnalysisPipeline: @unchecked Sendable {
     }
 
     private func resetLocked() {
-        stabilizer.reset()
+        pitchTracker.reset()
         evaluator.reset()
-        noiseFloor.reset()
     }
 
     // MARK: - Loop
@@ -153,18 +161,8 @@ final class AnalysisPipeline: @unchecked Sendable {
 
         let frame = window
         let now = Date.timeIntervalSinceReferenceDate
-        // Easier to keep a note than to start one: a decaying string stays on the dial
-        // after its clarity has dipped below the threshold needed to acquire it.
-        let clarityThreshold = stabilizer.isTracking
-            ? detector.configuration.retentionClarity
-            : detector.configuration.minimumClarity
-        let analysis = detector.analyze(
-            samples: frame,
-            sampleRate: sampleRate,
-            gate: noiseFloor.gate,
-            minimumClarity: clarityThreshold
-        )
-        noiseFloor.update(rms: analysis.rms, isSignalPresent: analysis.frequency != nil)
+        let stabilized = pitchTracker.process(frame, sampleRate: sampleRate, time: now, detector: &detector)
+        let analysis = stabilized.analysis
 
         frameIndex += 1
         if frameIndex == 1 || frameIndex % 100 == 0 {
@@ -175,9 +173,16 @@ final class AnalysisPipeline: @unchecked Sendable {
             )
         }
 
-        let stabilized = stabilizer.process(analysis, at: now)
         let reading = evaluator.evaluate(stabilized, selection: selection, timestamp: now)
         onReading?(reading)
+        #if canImport(AVFoundation)
+        if let rawLevelProbe, let filteredLevelProbe, frameIndex.isMultiple(of: 4) {
+            TunerLog.trace("input levels t=\(now) raw=\(rawLevelProbe.drain()) eq=\(filteredLevelProbe.drain()) "
+                + "ringRMS=\(analysis.rms) ringPeak=\(frame.reduce(Float.zero) { max($0, abs($1)) }) samples=\(count) "
+                + "floor=\(pitchTracker.noiseFloor.floor / pitchTracker.inputGain) gain=\(pitchTracker.inputGain) gate=\(analysis.gate) rawHz=\(analysis.frequency ?? 0) held=\(reading.isHeld)")
+        }
+        #endif
+
 
         // The spectrum is a display element: 5 Hz reduces FFT and redraw cost
         // well below the detector's.

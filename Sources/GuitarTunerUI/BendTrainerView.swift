@@ -55,6 +55,7 @@ struct BendTrainerView: View {
                     .accessibilityLabel(ToolkitStrings.text("Target cents"))
                 Text("+\(Int(trainer.targetCents))¢").monospacedDigit()
             }
+            VoiceIsolationNotice(controller: controller)
             if let message = controller.audioDiagnostic ?? controller.status.message {
                 Label(ToolkitStrings.text(message), systemImage: "exclamationmark.triangle")
                     .foregroundStyle(.secondary)

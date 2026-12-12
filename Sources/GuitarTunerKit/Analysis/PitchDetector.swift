@@ -29,7 +29,9 @@ public struct PitchDetector: Sendable {
         samples: [Float],
         sampleRate: Double,
         gate: Double? = nil,
-        minimumClarity: Double? = nil
+        minimumClarity: Double? = nil,
+        retaining trackedFrequency: Double? = nil,
+        retentionGate: Double? = nil
     ) -> PitchAnalysis {
         let config = configuration
         let effectiveGate = max(gate ?? config.minimumRMS, 0)
@@ -47,13 +49,25 @@ public struct PitchDetector: Sendable {
         let level = SignalMetrics.normalizedLevel(rms: rms)
         var analysis = PitchAnalysis(rms: rms, level: level, gate: effectiveGate)
 
-        guard rms >= effectiveGate else {
+        let isBelowAcquisitionGate = rms < effectiveGate
+        let sustainGate = retentionGate ?? effectiveGate
+        guard !isBelowAcquisitionGate || (trackedFrequency != nil && rms >= sustainGate) else {
             analysis.isGated = true
             return analysis
         }
 
         guard let estimate = estimatePeriod(sampleRate: sampleRate, minimumClarity: requiredClarity) else {
+            analysis.isGated = isBelowAcquisitionGate
             return analysis
+        }
+        if isBelowAcquisitionGate {
+            // A quieter window can continue the current note, but cannot acquire or
+            // switch to another one through the lower sustain gate.
+            guard let trackedFrequency, abs(NoteMath.cents(from: estimate.frequency, to: trackedFrequency)) <= 90 else {
+                analysis.isGated = true
+                return analysis
+            }
+            analysis.gate = sustainGate
         }
 
         analysis.frequency = estimate.frequency
