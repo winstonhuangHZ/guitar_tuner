@@ -36,6 +36,7 @@ public struct ChordTimeAttack {
     public private(set) var number = 0
     public var attempt: Attempt { Attempt(run: id, number: number) }
     public var running: Bool { deadline != nil }
+    public var showingFeedback: Bool { lastFeedback != nil }
     public var finished: Bool { remaining <= 0 }
 
     public init?(targets: [String], duration: Int, now: Double,
@@ -50,7 +51,7 @@ public struct ChordTimeAttack {
     }
 
     public mutating func tick(_ now: Double, run token: Attempt) {
-        guard token.run == id, let deadline else { return }
+        guard token == attempt, let deadline else { return }
         remaining = max(0, deadline - now)
         if finished { self.deadline = nil }
     }
@@ -61,7 +62,7 @@ public struct ChordTimeAttack {
     }
 
     public mutating func resume(at now: Double) {
-        guard !finished, !running else { return }
+        guard !finished, !running, !showingFeedback else { return }
         deadline = now + remaining
     }
 
@@ -80,7 +81,14 @@ public struct ChordTimeAttack {
         }
         if answer == nil { skipped += 1 }
         answered += 1
+        deadline = nil
+    }
+
+    public mutating func advanceAfterFeedback(for token: Attempt, now: Double) {
+        guard token == attempt, showingFeedback else { return }
+        lastFeedback = nil
         draw()
+        resume(at: now)
     }
 
     private mutating func draw() {

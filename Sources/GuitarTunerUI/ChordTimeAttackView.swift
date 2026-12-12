@@ -6,6 +6,7 @@ struct ChordTimeAttackView: View {
     let controller: TunerController
     var quickPlay = false
 
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage("timeAttack.pack") private var pack = Pack.open
     @AppStorage("timeAttack.duration") private var duration = 30
     @AppStorage("recordsPracticeJournal") private var recordsPractice = true
@@ -187,7 +188,7 @@ struct ChordTimeAttackView: View {
                 Text(ToolkitStrings.format("Personal best: %@", best.formatted()))
                 Button(ToolkitStrings.text("Play again")) { start() }.buttonStyle(ToolkitButtonStyle(prominent: true))
             } else {
-                if session.running {
+                if session.running || session.showingFeedback {
                     if let diagram {
                         ChordDiagramView(voicing: diagram, showsFretNumbers: input.capo > 0, revealsName: false)
                             .frame(maxHeight: 250)
@@ -200,6 +201,7 @@ struct ChordTimeAttackView: View {
                             answerButton(index, session: session)
                         }
                     }
+                    .disabled(!session.running)
                     Text(localizedFeedback(session.lastFeedback))
                         .frame(minHeight: 36)
                         .accessibilityAddTraits(.updatesFrequently)
@@ -207,6 +209,7 @@ struct ChordTimeAttackView: View {
                         Button(ToolkitStrings.text("Pause")) { game?.pause(at: now) }
                         Button(ToolkitStrings.text("Skip")) { submit(nil, for: session.attempt) }
                     }
+                    .disabled(!session.running)
                 } else {
                     Text(ToolkitStrings.text("Paused"))
                     Button(ToolkitStrings.text("Resume")) { game?.resume(at: now) }
@@ -239,6 +242,15 @@ struct ChordTimeAttackView: View {
                     return
                 }
             }
+        }
+        .task(id: session.showingFeedback && scenePhase != .background ? session.attempt : nil) {
+            guard session.showingFeedback, scenePhase != .background else { return }
+            let token = session.attempt
+            do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            guard !Task.isCancelled, game?.attempt == token, game?.showingFeedback == true,
+                  scenePhase != .background else { return }
+            game?.advanceAfterFeedback(for: token, now: now)
+            updateDiagram()
         }
     }
 
@@ -276,7 +288,6 @@ struct ChordTimeAttackView: View {
     private func submit(_ answer: String?, for attempt: ChordTimeAttack.Attempt) {
         game?.submit(answer, for: attempt, now: now)
         if game?.finished == true { saveBest() }
-        if game?.attempt != attempt { updateDiagram() }
     }
 
     private func updateDiagram() {

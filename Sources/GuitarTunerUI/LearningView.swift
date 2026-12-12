@@ -26,6 +26,7 @@ struct LearningView: View {
     @State private var run = UUID()
     @State private var seconds = 0.0
     @State private var activeSince: ContinuousClock.Instant?
+    @State private var feedbackStarted: ContinuousClock.Instant?
     @State private var memoryVisible = false
     @State private var memoryHint = false
     @State private var assisted = 0
@@ -119,6 +120,13 @@ struct LearningView: View {
         .task(id: generationRequest) {
             guard generationRequest != nil else { return }
             await generateQuestions()
+        }
+        .task(id: activeSince != nil && feedbackStarted != nil ? run : nil) {
+            guard activeSince != nil, feedbackStarted != nil else { return }
+            let token = run
+            do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            guard !Task.isCancelled, token == run, activeSince != nil else { return }
+            advance()
         }
     }
 
@@ -229,11 +237,14 @@ struct LearningView: View {
             HStack {
                 Text(ToolkitStrings.format("Question %@ of %@", (index + 1).formatted(), questions.count.formatted())).tunerSectionTitle().monospacedDigit()
                 Spacer()
-                if timed {
+                if timed, activeSince != nil, feedbackStarted == nil {
                     TimelineView(.periodic(from: .now, by: 1)) { _ in
                         Text(Duration.seconds(elapsed), format: .time(pattern: .minuteSecond))
                             .monospacedDigit()
                     }
+                } else if timed {
+                    Text(Duration.seconds(elapsed), format: .time(pattern: .minuteSecond))
+                        .monospacedDigit()
                 }
                 Button(ToolkitStrings.text(activeSince == nil ? "Resume" : "Pause")) {
                     if activeSince == nil { resume() } else { pause() }
@@ -263,11 +274,12 @@ struct LearningView: View {
                 if !item.audio.isEmpty {
                     HStack {
                         Button(ToolkitStrings.text("Play / replay"), systemImage: "speaker.wave.2") { play(item) }
+                            .disabled(feedbackStarted != nil)
                         Slider(value: $volume, in: 0...1) { Text(ToolkitStrings.text("Volume")) }.frame(maxWidth: 140)
                     }
                 }
                 if selection.usesMicrophone {
-                    Text(ToolkitStrings.text(controller.status.message ?? feedback))
+                    Text(ToolkitStrings.text(feedbackStarted != nil ? feedback : controller.status.message ?? feedback))
                     if selection.usesChordInput {
                         Toggle(ToolkitStrings.text("Show shape"), isOn: $showShape)
                         if let diagram = item.diagram {
@@ -276,7 +288,7 @@ struct LearningView: View {
                                     $0.midiNumber + controller.capoFret
                                 }))
                             }
-                            .disabled(playingChordReference)
+                            .disabled(playingChordReference || feedbackStarted != nil)
                         }
                     }
                     if controller.status == .permissionDenied {
@@ -344,6 +356,7 @@ struct LearningView: View {
                     }
                 }
                 if let answer {
+                    if answer != item.correct { Text(ToolkitStrings.text("Incorrect")).fontWeight(.semibold) }
                     Text(ToolkitStrings.format(answer == item.correct ? "Correct · %@" : "Answer · %@", localizedAnswer(item.explanation)))
                         .fontWeight(.semibold)
                     if [.name, .shape, .memory].contains(selection),
@@ -355,9 +368,10 @@ struct LearningView: View {
                             AlternateVoicingsView(voicing: voicing)
                         }
                     }
-                    Button(ToolkitStrings.text("Continue")) { advance() }.buttonStyle(ToolkitButtonStyle(prominent: true))
-                } else {
+                } else if feedbackStarted == nil {
                     Button(ToolkitStrings.text("Skip")) {
+                        guard feedbackStarted == nil, activeSince != nil,
+                              questions.indices.contains(index), questions[index] == item else { return }
                         skipped += 1
                         recordAttempt(.skipped, item: item)
                         review.append(item)
@@ -381,7 +395,7 @@ struct LearningView: View {
 
     private var elapsed: Double {
         guard let activeSince else { return seconds }
-        let duration = activeSince.duration(to: .now).components
+        let duration = activeSince.duration(to: feedbackStarted ?? .now).components
         return seconds + Double(duration.seconds) + Double(duration.attoseconds) / 1e18
     }
 
@@ -440,12 +454,15 @@ struct LearningView: View {
     }
 
     private func resume() {
-        activeSince = .now
+        let now = ContinuousClock.now
+        activeSince = now
+        if feedbackStarted != nil { feedbackStarted = now }
         run = UUID()
     }
 
     private func checkPerformance() {
-        guard activeSince != nil, !playingChordReference, controller.isRunning, questions.indices.contains(index) else { return }
+        guard activeSince != nil, feedbackStarted == nil, !playingChordReference,
+              controller.isRunning, questions.indices.contains(index) else { return }
         let item = questions[index]
         let outcome: String
         if selection == .pitchMatch {
@@ -496,15 +513,18 @@ struct LearningView: View {
             guard let evidenceStart else { self.evidenceStart = .now; return }
             guard evidenceStart.duration(to: .now) >= .milliseconds(300) else { return }
         }
+        if selection != .play { feedbackStarted = .now }
         correct += 1
         recordAttempt(.correct, item: item)
         if selection == .switching { confirmationTimes.append(elapsed - questionStarted) }
-        advance()
+        if selection == .play { advance() }
     }
 
     private func submit(_ option: Int, for item: LearningQuestion) {
-        guard answer == nil, activeSince != nil, questions.indices.contains(index),
+        guard feedbackStarted == nil, activeSince != nil, questions.indices.contains(index),
               questions[index] == item else { return }
+        feedbackStarted = .now
+        stopAudio()
         answer = option
         let outcome: PracticeReview.Outcome = option != item.correct ? .incorrect : memoryHint ? .assisted : .correct
         recordAttempt(outcome, item: item)
@@ -557,6 +577,11 @@ struct LearningView: View {
         stopAudio()
         feedback = "No signal"
         questionStarted = elapsed
+        if feedbackStarted != nil {
+            seconds = questionStarted
+            activeSince = .now
+            feedbackStarted = nil
+        }
         waitingForSilence = selection.usesMicrophone
         buildNotes = []
         tapTimes = []
@@ -603,6 +628,7 @@ struct LearningView: View {
         retriedSkills = []
         result = nil
         answer = nil
+        feedbackStarted = nil
         index = 0
         correct = 0
         assisted = 0
