@@ -255,7 +255,7 @@
 "Modal" = "Modal";
 "Mode" = "Mode";
 "Musical structure" = "Musical structure";
-"Mute the strings to arm" = "Mute the strings to arm";
+"Let the note stop, then pluck again" = "Let the note stop, then pluck again";
 "Mute the strings, then play again" = "Mute the strings, then play again";
 "Mute the strings, then play" = "Mute the strings, then play";
 "My favourites" = "My favourites";
@@ -318,7 +318,7 @@
 "Playback decay: %.2f s" = "Playback decay: %.2f s";
 "Playback volume" = "Playback volume";
 "Playing reference" = "Playing reference";
-"Pluck and hold an unbent note. When it locks, bend to the target, hold, return to pitch, then mute." = "Pluck and hold an unbent note. When it locks, bend to the target, hold, return to pitch, then mute.";
+"Pluck once. Hold the starting note until it locks, then bend the same note without plucking again." = "Pluck once. Hold the starting note until it locks, then bend the same note without plucking again.";
 "Position" = "Position";
 "Positions 1–4" = "Positions 1–4";
 "Practice Journal" = "Practice Journal";

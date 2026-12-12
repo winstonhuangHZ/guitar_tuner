@@ -31,6 +31,10 @@ public struct BendSession: Codable, Sendable {
         phase = .bending; recent = []; lastTime = nil; points = []; peakCents = nil
     }
     public mutating func ingest(frequency: Double?, time: Double) {
+        ingest(frequency: frequency, time: time, baselineDuration: 0.3)
+    }
+
+    mutating func ingest(frequency: Double?, time: Double, baselineDuration: Double) {
         guard time.isFinite else { return }
         if let lastTime, time <= lastTime { return }
         let gap = lastTime.map { time - $0 > 0.2 } ?? false
@@ -51,7 +55,7 @@ public struct BendSession: Codable, Sendable {
             baseline.append(Point(time: time, cents: cents))
             baseline.removeAll { time - $0.time > 0.6 }
             let values = baseline.map(\.cents)
-            phase = baseline.count >= 5 && (baseline.last!.time - baseline.first!.time) >= 0.3 && (values.max()! - values.min()!) <= 20 ? .ready : .preparing
+            phase = baseline.count >= 5 && (baseline.last!.time - baseline.first!.time) >= baselineDuration && (values.max()! - values.min()!) <= 20 ? .ready : .preparing
             return
         }
         guard phase != .completed else { return }

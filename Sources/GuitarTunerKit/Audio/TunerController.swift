@@ -79,8 +79,8 @@ public final class TunerController {
         if let target { UserDefaults.standard.set(target, forKey: "bendTargetCents") }
     }
 
-    public func consumeBendReading(_ reading: TunerReading, owner: UUID) {
-        guard captureOwners[owner] != nil, isRunning else { return }
+    private func consumeBendReading(_ reading: TunerReading) {
+        guard isRunning, captureOwners.values.contains(.bend) else { return }
         let playbackActive = playback.canContaminateInput(at: reading.timestamp)
         if let completed = bendTrainer.ingest(reading, playback: playbackActive),
            let data = try? JSONEncoder().encode(completed) {
@@ -382,7 +382,7 @@ public final class TunerController {
     private var learningPlaybackOwner: UUID?
     private var captureGeneration = UUID()
     public enum CaptureWorkload: Sendable {
-        case pitch, spectrum, chord
+        case pitch, spectrum, chord, bend
     }
 
     private var captureOwners: [UUID: CaptureWorkload] = [:]
@@ -639,6 +639,7 @@ public final class TunerController {
 
     private func apply(reading newReading: TunerReading) {
         reading = newReading
+        consumeBendReading(newReading)
         let stringID: Int?
         if case let .string(string) = newReading.target?.kind {
             stringID = string.id

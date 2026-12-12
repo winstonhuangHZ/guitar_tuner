@@ -18,7 +18,7 @@ struct BendTrainerView: View {
     }
     var body: some View {
         ToolkitPage(title: "Bend Trainer") {
-            Text(ToolkitStrings.text("Pluck and hold an unbent note. When it locks, bend to the target, hold, return to pitch, then mute."))
+            Text(ToolkitStrings.text("Pluck once. Hold the starting note until it locks, then bend the same note without plucking again."))
                 .foregroundStyle(.secondary)
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .top, spacing: 16) {
@@ -33,12 +33,9 @@ struct BendTrainerView: View {
         }
         .task {
             controller.resetBendTrainer()
-            await controller.requestCapture(for: captureOwner)
+            await controller.requestCapture(for: captureOwner, workload: .bend)
         }
         .onDisappear { controller.releaseCapture(for: captureOwner) }
-        .onChange(of: controller.reading) { _, reading in
-            controller.consumeBendReading(reading, owner: captureOwner)
-        }
     }
 
     private var controls: some View {
@@ -61,7 +58,7 @@ struct BendTrainerView: View {
             if let message = controller.status.message { Text(ToolkitStrings.text(message)).foregroundStyle(.secondary) }
             if !controller.isRunning {
                 Button(ToolkitStrings.text("Start listening")) {
-                    Task { await controller.requestCapture(for: captureOwner) }
+                    Task { await controller.requestCapture(for: captureOwner, workload: .bend) }
                 }.buttonStyle(ToolkitButtonStyle(prominent: true))
             }
             Button(ToolkitStrings.text("Reset attempt")) { controller.resetBendTrainer() }
@@ -104,7 +101,7 @@ struct BendTrainerView: View {
 
     private var statusText: String {
         switch trainer.state {
-        case .waitingForMute: "Mute the strings to arm"
+        case .waitingForMute: "Let the note stop, then pluck again"
         case .armed: "Play the unbent note"
         case .acquiring: "Hold the unbent note steady"
         case .complete: "Attempt complete · mute to repeat"

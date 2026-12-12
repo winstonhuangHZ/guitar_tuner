@@ -6,15 +6,15 @@ public struct BendTrainer: Sendable {
         case waitingForMute, armed, acquiring, measuring, complete
     }
 
-    public private(set) var state: State = .waitingForMute
+    public private(set) var state: State = .armed
     public private(set) var lastResult: BendSession?
     public private(set) var targetCents: Double
     private var attempt = BendSession()
     private var previousTime: Double?
     private var quietStart: Double?
-    private var firstSound: Double?
     private var firstPitch: Double?
     private var firstPitchTime: Double?
+    private var lastValidPitchTime: Double?
 
     public init(targetCents: Double = 200, lastResult: BendSession? = nil) {
         self.targetCents = targetCents
@@ -39,7 +39,7 @@ public struct BendTrainer: Sendable {
         previousTime = time
         if !continuous {
             quietStart = nil
-            if state == .acquiring || state == .armed { waitForMute() }
+            if state == .acquiring { waitForMute() }
         }
         if playback {
             quietStart = nil
@@ -51,13 +51,12 @@ public struct BendTrainer: Sendable {
         let pitch = valid ? reading.rawFrequency.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } : nil
         // A missing pitch alone can be a tracking dropout. Require positive evidence of quiet.
         let quiet = reading.rawFrequency == nil && reading.gate.isFinite && reading.gate > 0
-            && reading.rms.isFinite && reading.rms >= 0 && reading.rms < reading.gate * 0.5
+            && reading.rms.isFinite && reading.rms >= 0 && reading.rms < reading.gate
 
         if quiet {
             if quietStart == nil { quietStart = time }
-            if state == .acquiring { waitForMute() }
             if state == .measuring { attempt.ingest(frequency: nil, time: time) }
-            if time - (quietStart ?? time) >= 0.25, state != .armed {
+            if time - (quietStart ?? time) >= 0.15, state != .armed {
                 attempt.reset(target: targetCents)
                 state = .armed
                 clearAcquisition()
@@ -70,23 +69,28 @@ public struct BendTrainer: Sendable {
         case .waitingForMute, .complete:
             return nil
         case .armed:
+            // The pluck transient can be loud before the detector has a usable pitch.
+            guard pitch != nil else { return nil }
             state = .acquiring
-            firstSound = time
             fallthrough
         case .acquiring:
             guard let pitch else {
-                if firstPitch != nil || time - (firstSound ?? time) > 0.2 { waitForMute() }
+                if let lastValidPitchTime, time - lastValidPitchTime > 0.11 { waitForMute() }
                 return nil
             }
             if firstPitch == nil {
-                guard time - (firstSound ?? time) <= 0.2 else { waitForMute(); return nil }
                 firstPitch = pitch
                 firstPitchTime = time
             }
             guard let firstPitch, let firstPitchTime else { return nil }
+            guard lastValidPitchTime.map({ time - $0 <= 0.16 }) ?? true else {
+                waitForMute()
+                return nil
+            }
+            lastValidPitchTime = time
             let movement = abs(NoteMath.cents(from: pitch, to: firstPitch))
             guard movement <= 20, time - firstPitchTime <= 0.6 else { waitForMute(); return nil }
-            attempt.ingest(frequency: pitch, time: time)
+            attempt.ingest(frequency: pitch, time: time, baselineDuration: 0.19)
             if attempt.canLock, movement <= 8 {
                 attempt.lock()
                 state = .measuring
@@ -111,8 +115,8 @@ public struct BendTrainer: Sendable {
     }
 
     private mutating func clearAcquisition() {
-        firstSound = nil
         firstPitch = nil
         firstPitchTime = nil
+        lastValidPitchTime = nil
     }
 }

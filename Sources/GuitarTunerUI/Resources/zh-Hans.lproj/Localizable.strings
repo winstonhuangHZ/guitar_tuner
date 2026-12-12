@@ -255,7 +255,7 @@
 "Modal" = "调式调弦";
 "Mode" = "模式";
 "Musical structure" = "调弦结构";
-"Mute the strings to arm" = "请先止音";
+"Let the note stop, then pluck again" = "等这个音停下来，再拨一次";
 "Mute the strings, then play again" = "请先止音，再弹一次";
 "Mute the strings, then play" = "请先止音，再弹奏";
 "My favourites" = "我的收藏";
@@ -318,7 +318,7 @@
 "Playback decay: %.2f s" = "播放衰减：%.2f 秒";
 "Playback volume" = "播放音量";
 "Playing reference" = "正在播放参考音";
-"Pluck and hold an unbent note. When it locks, bend to the target, hold, return to pitch, then mute." = "先拨弦并保持原音。锁定后推弦到目标音高，保持片刻，再回到原音并止音。";
+"Pluck once. Hold the starting note until it locks, then bend the same note without plucking again." = "拨弦一次，等原音锁定后直接推弦，不用再拨。";
 "Position" = "把位";
 "Positions 1–4" = "第 1 至第 4 把位";
 "Practice Journal" = "练习记录";
