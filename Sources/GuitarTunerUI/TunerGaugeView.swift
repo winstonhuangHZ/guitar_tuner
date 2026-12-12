@@ -79,7 +79,7 @@ public struct TunerGaugeView: View {
         }
         .frame(width: radius * 2, height: radius * 2)
         .rotationEffect(.degrees(needleAngle))
-        .animation(reduceMotion ? nil : .interpolatingSpring(stiffness: 120, damping: 14), value: needleAngle)
+        .animation(reduceMotion ? nil : .linear(duration: 0.05), value: needleAngle)
         // A held reading (the string has stopped but the hold has not expired yet) is drawn
         // slightly dimmer so it is clear the dial is not measuring right now.
         .opacity(needleOpacity)
