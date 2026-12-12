@@ -333,8 +333,6 @@
 "Progressions" = "和弦进行";
 "Question %@ of %@" = "第 %1$@ 题，共 %2$@ 题";
 "Question" = "题号";
-"Questions with no signal: %@" = "无信号的题数：%@";
-"Questions with uncertain input: %@" = "输入不明确的题数：%@";
 "Questions" = "题数";
 "Quick Play" = "快速开始";
 "Quit Guitar Toolkit" = "退出吉他工具箱";

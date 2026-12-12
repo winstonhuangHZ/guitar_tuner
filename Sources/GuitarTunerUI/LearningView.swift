@@ -77,8 +77,6 @@ struct LearningView: View {
                         Text(ToolkitStrings.format("%@ · %@ to review", ToolkitStrings.text(key), (errors[key]?.count ?? 0).formatted()))
                     }
                     if assisted > 0 { Text(ToolkitStrings.format("%@ correct with a hint", assisted.formatted())) }
-                    if uncertain > 0 { Text(ToolkitStrings.format("Questions with uncertain input: %@", uncertain.formatted())) }
-                    if noSignal > 0 { Text(ToolkitStrings.format("Questions with no signal: %@", noSignal.formatted())) }
                     if !confirmationTimes.isEmpty {
                         Text(ToolkitStrings.format("Mean confirmation time: %.2f s", confirmationTimes.reduce(0, +) / Double(confirmationTimes.count)))
                     }

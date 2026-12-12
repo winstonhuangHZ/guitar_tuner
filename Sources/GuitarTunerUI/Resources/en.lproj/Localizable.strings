@@ -333,8 +333,6 @@
 "Progressions" = "Progressions";
 "Question %@ of %@" = "Question %@ of %@";
 "Question" = "Question";
-"Questions with no signal: %@" = "Questions with no signal: %@";
-"Questions with uncertain input: %@" = "Questions with uncertain input: %@";
 "Questions" = "Questions";
 "Quick Play" = "Quick Play";
 "Quit Guitar Toolkit" = "Quit Guitar Toolkit";
