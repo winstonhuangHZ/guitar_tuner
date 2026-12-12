@@ -180,7 +180,7 @@ private struct BendInputReadout: View {
             Text(detectedNote ?? ToolkitStrings.text("No stable pitch"))
             Spacer()
             Text(ToolkitStrings.text("Input level"))
-            Text("\(Int((reading.level * 100).rounded()))%").monospacedDigit()
+            Text(TunerFormat.decibels(rms: reading.rms)).monospacedDigit()
         }
         .font(.caption)
         .foregroundStyle(.secondary)

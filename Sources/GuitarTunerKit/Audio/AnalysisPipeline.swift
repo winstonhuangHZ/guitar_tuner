@@ -162,7 +162,8 @@ final class AnalysisPipeline: @unchecked Sendable {
             samples: frame,
             sampleRate: sampleRate,
             gate: noiseFloor.gate,
-            minimumClarity: clarityThreshold
+            minimumClarity: clarityThreshold,
+            trackingFrequency: stabilizer.lastStableFrequency
         )
         noiseFloor.update(rms: analysis.rms, isSignalPresent: analysis.frequency != nil)
 

@@ -102,7 +102,8 @@ private struct GateSimulation {
                 samples: frame,
                 sampleRate: sequence.sampleRate,
                 gate: estimator.gate,
-                minimumClarity: clarity
+                minimumClarity: clarity,
+                trackingFrequency: stabilizer.lastStableFrequency
             )
             estimator.update(rms: analysis.rms, isSignalPresent: analysis.frequency != nil)
             let stabilized = stabilizer.process(analysis, at: Double(frameIndex) * 0.05)
@@ -173,6 +174,35 @@ func runAdaptiveGateChecks(_ runner: CheckRunner) {
         estimator.update(rms: 0.0004, isSignalPresent: false)
     }
     runner.less(estimator.floor, 0.001, "the floor follows the room down again")
+
+    // A sustained tone that drops below the acquisition gate should remain live
+    // when it matches the pitch already established by the pluck.
+    func softTone(_ frequency: Double) -> [Float] {
+        (0..<4096).map { Float(0.004 * sin(2 * .pi * frequency * Double($0) / 48_000)) }
+    }
+    var detector = PitchDetector()
+    let sustaining = softTone(110)
+    let gate = 0.0045
+    let untracked = detector.analyze(samples: sustaining, sampleRate: 48_000, gate: gate)
+    runner.isNil(untracked.frequency, "quiet input cannot acquire a new note")
+    let tracked = detector.analyze(samples: sustaining, sampleRate: 48_000, gate: gate,
+                                   trackingFrequency: 110)
+    runner.near(tracked.frequency ?? 0, 110, accuracy: 0.5, "a ringing string remains live below its onset gate")
+    runner.expect(!tracked.isGated, "the sustained note is measured rather than held")
+    let other = detector.analyze(samples: softTone(146.8), sampleRate: 48_000, gate: gate,
+                                 trackingFrequency: 110)
+    runner.isNil(other.frequency, "an unrelated quiet pitch does not replace the tracked note")
+    let silence = detector.analyze(samples: [Float](repeating: 0, count: 4096),
+                                   sampleRate: 48_000, gate: gate, trackingFrequency: 110)
+    runner.isNil(silence.frequency, "silence still expires")
+
+    // Measured on the built-in microphone: background near -95 dBFS and a
+    // clearly periodic test tone around -80 dBFS. The old floor gated both.
+    estimator = NoiseFloorEstimator(multiplier: 2.5)
+    for _ in 0..<40 { estimator.update(rms: 0.000018, isSignalPresent: false) }
+    let quietAudio = (0..<4096).map { Float(0.00014 * sin(2 * .pi * 220 * Double($0) / 48_000)) }
+    let quietPitch = detector.analyze(samples: quietAudio, sampleRate: 48_000, gate: estimator.gate)
+    runner.near(quietPitch.frequency ?? 0, 220, accuracy: 1, "a clear pitch at -80 dBFS can acquire in a quiet room")
 
     // MARK: Repeated plucks keep working
 

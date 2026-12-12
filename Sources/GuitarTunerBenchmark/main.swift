@@ -98,7 +98,8 @@ while frames < file.length {
     guard n >= config.minimumSampleCount else { continue }
     let pitchStart = DispatchTime.now().uptimeNanoseconds
     let analysis = detector.analyze(samples: snapshot, sampleRate: sampleRate, gate: gate.gate,
-        minimumClarity: stabilizer.isTracking ? config.retentionClarity : config.minimumClarity)
+        minimumClarity: stabilizer.isTracking ? config.retentionClarity : config.minimumClarity,
+        trackingFrequency: stabilizer.lastStableFrequency)
     gate.update(rms: analysis.rms, isSignalPresent: analysis.frequency != nil)
     let time = Double(frames) / sampleRate
     let stable = stabilizer.process(analysis, at: time)

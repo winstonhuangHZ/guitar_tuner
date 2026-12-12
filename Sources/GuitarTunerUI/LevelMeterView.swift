@@ -21,9 +21,8 @@ public struct LevelMeterView: View {
         self.isSignalPresent = isSignalPresent
     }
 
-    private var gatePosition: Double {
-        min(max(SignalMetrics.normalizedLevel(rms: gate), 0), 1)
-    }
+    private var displayedLevel: Double { SignalMetrics.normalizedLevel(rms: rms, floorDecibels: -100) }
+    private var gatePosition: Double { SignalMetrics.normalizedLevel(rms: gate, floorDecibels: -100) }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -54,8 +53,8 @@ public struct LevelMeterView: View {
                                 endPoint: .trailing
                             )
                         )
-                        .frame(width: max(0, min(level, 1)) * width)
-                        .animation(reduceMotion ? nil : .linear(duration: 0.08), value: level)
+                        .frame(width: displayedLevel * width)
+                        .animation(reduceMotion ? nil : .linear(duration: 0.08), value: displayedLevel)
 
                     // RMS gate marker.
                     RoundedRectangle(cornerRadius: 1)
@@ -73,7 +72,7 @@ public struct LevelMeterView: View {
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(.secondary)
                 Spacer()
-                Text("-60 dB")
+                Text("-100 dB")
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(.tertiary)
             }
