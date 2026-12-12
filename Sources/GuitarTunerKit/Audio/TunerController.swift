@@ -256,7 +256,7 @@ public final class TunerController {
     #if canImport(AVFoundation)
     // Internal rather than private so the practice/settings extensions in their own files
     // can reach them. They are not public API.
-    let engine = AVAudioEngine()
+    @ObservationIgnored private(set) var engine = AVAudioEngine()
     private let eqNode = AVAudioUnitEQ(numberOfBands: 2)
     /// The analysis path is muted here, *after* the tap, so the microphone is never sent
     /// to the speakers while the metronome or a reference tone is playing.
@@ -335,12 +335,7 @@ public final class TunerController {
 
         #if canImport(AVFoundation)
         configureBands()
-        observerToken.value = NotificationCenter.default.addObserver(
-            forName: .AVAudioEngineConfigurationChange,
-            object: engine,
-            queue: .main,
-            using: Self.makeConfigurationChangeHandler(self)
-        )
+        observeAudioEngine()
         #endif
 
         updateSpectrumRange()
@@ -753,11 +748,34 @@ public final class TunerController {
     private nonisolated static func makeConfigurationChangeHandler(
         _ controller: TunerController
     ) -> @Sendable (Notification) -> Void {
-        { _ in
+        { notification in
+            guard let engine = notification.object as? AVAudioEngine else { return }
+            let source = ObjectIdentifier(engine)
             Task { @MainActor in
+                guard ObjectIdentifier(controller.engine) == source else { return }
                 controller.handleConfigurationChange()
             }
         }
+    }
+
+    private func observeAudioEngine() {
+        if let token = observerToken.value { NotificationCenter.default.removeObserver(token) }
+        observerToken.value = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange,
+            object: engine,
+            queue: .main,
+            using: Self.makeConfigurationChangeHandler(self)
+        )
+    }
+
+    func rebuildAudioEngine() {
+        tearDownGraph()
+        playback.detach(from: engine)
+        if analysisMixer.engine != nil { engine.detach(analysisMixer) }
+        if isEQAttached { engine.detach(eqNode) }
+        isEQAttached = false
+        engine = AVAudioEngine()
+        observeAudioEngine()
     }
 
     private func startEngine() throws {
@@ -766,34 +784,30 @@ public final class TunerController {
         #endif
 
         do {
-            try buildAndStartEngine()
+            try buildAndStartEngine(inputDeviceID: selectedInputDeviceID)
         } catch {
-            // A capture device that cannot be opened must not take the whole app down —
-            // fall back to the system default once and try again.
             TunerLog.trace("engine failed to start: \(error.localizedDescription)")
-            guard selectedInputDeviceID != nil else {
-                throw TunerError.engineFailed(error.localizedDescription)
-            }
-            TunerLog.trace("retrying with the system default input device")
-            selectedInputDeviceID = nil
-            tunerSettings.inputDeviceID = nil
-            scheduleSettingsSave()
-            do {
-                try buildAndStartEngine()
-            } catch {
-                throw TunerError.engineFailed(error.localizedDescription)
-            }
+            #if os(macOS)
+            let failedDevice = selectedInputDeviceID
+            rebuildAudioEngine()
+            // A new engine can pick up the system route even when the previous HAL unit
+            // retained a stale device or format. Preserve the user's explicit selection.
+            if failedDevice != nil { TunerLog.trace("retrying with the system default input device") }
+            try buildAndStartEngine(inputDeviceID: nil)
+            #else
+            throw error
+            #endif
         }
     }
 
     /// Builds the graph and starts it. Everything above is policy; this is the mechanics.
-    private func buildAndStartEngine() throws {
+    private func buildAndStartEngine(inputDeviceID: String?) throws {
         tearDownGraph()
 
         // Apply the chosen capture device *before* any format is read or any connection is
         // made. Changing the HAL device invalidates formats that are already bound to the
         // graph, which silently kills the input — or makes `engine.start()` fail.
-        applyInputDevice()
+        try applyInputDevice(id: inputDeviceID)
 
         let input = engine.inputNode
         let format = input.inputFormat(forBus: 0)
@@ -834,7 +848,11 @@ public final class TunerController {
         )
         isTapInstalled = true
 
-        try engine.start()
+        do {
+            try engine.start()
+        } catch {
+            throw TunerError.engineFailed(error.localizedDescription)
+        }
         TunerLog.trace("engine started: input \(format.sampleRate) Hz \(format.channelCount) ch, output \(outputSampleRate) Hz")
     }
 
@@ -897,7 +915,7 @@ public final class TunerController {
     /// Headphones plugged in, a Bluetooth device connected, the default device changed…
     /// the graph has to be rebuilt with the new hardware format.
     private func handleConfigurationChange() {
-        guard isRunning else { return }
+        guard isRunning, !engine.isRunning else { return }
         do {
             try startEngine()
         } catch {

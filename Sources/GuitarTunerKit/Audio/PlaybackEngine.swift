@@ -90,6 +90,13 @@ final class PlaybackEngine {
         player.volume = Float(volume)
     }
 
+    func detach(from engine: AVAudioEngine) {
+        guard player.engine === engine else { return }
+        player.stop()
+        engine.detach(player)
+        connectedSampleRate = nil
+    }
+
     /// Plays a synthesised buffer once, replacing whatever tone was playing.
     func playTone(_ samples: [Float]) {
         guard player.engine != nil, let bufferFormat, !samples.isEmpty,

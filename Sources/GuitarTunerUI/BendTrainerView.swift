@@ -52,12 +52,23 @@ struct BendTrainerView: View {
                     .accessibilityLabel(ToolkitStrings.text("Target cents"))
                 Text("+\(Int(trainer.targetCents))¢").monospacedDigit()
             }
-            Label(ToolkitStrings.text(statusText), systemImage: statusIcon)
-                .font(.headline)
-                .accessibilityAddTraits(.updatesFrequently)
-            if let message = controller.status.message { Text(ToolkitStrings.text(message)).foregroundStyle(.secondary) }
-            if !controller.isRunning {
-                Button(ToolkitStrings.text("Start listening")) {
+            if let message = controller.audioDiagnostic ?? controller.status.message {
+                Label(ToolkitStrings.text(message), systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.secondary)
+            }
+            if controller.isMetronomeRunning {
+                Button(ToolkitStrings.text("Stop the metronome to detect your guitar")) {
+                    controller.stopMetronome()
+                }.buttonStyle(ToolkitButtonStyle())
+            } else if controller.isRunning && controller.audioDiagnostic == nil {
+                Label(ToolkitStrings.text(statusText), systemImage: statusIcon)
+                    .font(.headline)
+                    .accessibilityAddTraits(.updatesFrequently)
+                BendInputReadout(controller: controller)
+            }
+            if controller.status != .requestingPermission, !controller.isRunning || controller.audioDiagnostic != nil {
+                Button(ToolkitStrings.text(controller.audioDiagnostic == nil ? "Start listening" : "Try again")) {
+                    if controller.isRunning { controller.releaseCapture(for: captureOwner) }
                     Task { await controller.requestCapture(for: captureOwner, workload: .bend) }
                 }.buttonStyle(ToolkitButtonStyle(prominent: true))
             }
@@ -143,5 +154,24 @@ struct BendTrainerView: View {
             }
             context.stroke(path, with: .color(TunerTheme.accent), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
         }.tunerInset().accessibilityLabel(ToolkitStrings.text("Bend pitch history, last six seconds"))
+    }
+}
+
+private struct BendInputReadout: View {
+    let controller: TunerController
+
+    var body: some View {
+        let reading = controller.reading
+        let detectedNote = reading.isHeld ? nil : reading.rawFrequency.flatMap {
+            NoteMath.nearestNote(forFrequency: $0, referencePitch: controller.referencePitch)?.note.description()
+        }
+        HStack {
+            Text(detectedNote ?? ToolkitStrings.text("No stable pitch"))
+            Spacer()
+            Text(ToolkitStrings.text("Input level"))
+            Text("\(Int((reading.level * 100).rounded()))%").monospacedDigit()
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
     }
 }

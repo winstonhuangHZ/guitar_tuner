@@ -40,6 +40,18 @@ func runPitchStabilizerChecks(_ runner: CheckRunner) {
     }
     runner.near(smoothed ?? .nan, 110, accuracy: 0.001, "median rejects a single outlier frame")
 
+    stabilizer = PitchStabilizer()
+    let attack = stabilizer.process(pitched(109.429, clarity: 0.622), at: 0.05)
+    runner.isNil(attack.frequency, "a marginal first frame cannot flash the wrong string")
+    runner.isNotNil(attack.rawFrequency, "the provisional frame keeps its raw detector output")
+    let clearNote = stabilizer.process(pitched(232.653, clarity: 0.921), at: 0.10)
+    runner.near(clearNote.frequency ?? .nan, 232.653, accuracy: 0.001, "the next clear frame shows without waiting")
+
+    stabilizer.reset()
+    runner.isNil(stabilizer.process(pitched(110, clarity: 0.67), at: 0).frequency, "a weaker note waits one frame")
+    let quietNote = stabilizer.process(pitched(110.2, clarity: 0.69), at: 0.05)
+    runner.near(quietNote.frequency ?? .nan, 110.2, accuracy: 0.001, "two consistent weaker frames can show")
+
     // A real drift has to come through.
     stabilizer = PitchStabilizer()
     for frequency in [108.0, 109.0, 110.0, 111.0, 112.0, 113.0] {

@@ -486,3 +486,5 @@
 "waiting for microphone access" = "waiting for microphone access";
 "±%.0f ¢" = "±%.0f ¢";
 "½ step" = "½ step";
+"Stop the metronome to detect your guitar" = "Stop the metronome to detect your guitar";
+"No stable pitch" = "No stable pitch";

@@ -15,6 +15,8 @@ public struct BendTrainer: Sendable {
     private var firstPitch: Double?
     private var firstPitchTime: Double?
     private var lastValidPitchTime: Double?
+    private var baselineFrameCount = 0
+    private var discardedAttackPitch = false
 
     public init(targetCents: Double = 200, lastResult: BendSession? = nil) {
         self.targetCents = targetCents
@@ -89,9 +91,22 @@ public struct BendTrainer: Sendable {
             }
             lastValidPitchTime = time
             let movement = abs(NoteMath.cents(from: pitch, to: firstPitch))
-            guard movement <= 20, time - firstPitchTime <= 0.6 else { waitForMute(); return nil }
-            attempt.ingest(frequency: pitch, time: time, baselineDuration: 0.19)
-            if attempt.canLock, movement <= 8 {
+            if movement > 20, baselineFrameCount == 1, !discardedAttackPitch,
+               time - firstPitchTime <= 0.16 {
+                // A pick attack can yield a single confident pitch at the wrong octave.
+                // Replace that provisional sample once, before scoring any bend motion.
+                self.firstPitch = pitch
+                self.firstPitchTime = time
+                discardedAttackPitch = true
+                baselineFrameCount = 0
+                attempt.reset(target: targetCents)
+            } else if movement > 20 || time - firstPitchTime > 0.6 {
+                waitForMute()
+                return nil
+            }
+            baselineFrameCount += 1
+            attempt.ingest(frequency: pitch, time: time, baselineDuration: 0.14, minimumBaselineFrames: 4)
+            if attempt.canLock {
                 attempt.lock()
                 state = .measuring
                 lastResult = nil
@@ -118,5 +133,7 @@ public struct BendTrainer: Sendable {
         firstPitch = nil
         firstPitchTime = nil
         lastValidPitchTime = nil
+        baselineFrameCount = 0
+        discardedAttackPitch = false
     }
 }

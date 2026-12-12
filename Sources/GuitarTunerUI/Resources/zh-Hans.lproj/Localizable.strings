@@ -486,3 +486,5 @@
 "waiting for microphone access" = "等待麦克风授权";
 "±%.0f ¢" = "±%.0f 音分";
 "½ step" = "半音";
+"Stop the metronome to detect your guitar" = "请停止节拍器以识别吉他音高";
+"No stable pitch" = "未识别到稳定音高";

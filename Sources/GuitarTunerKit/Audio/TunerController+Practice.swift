@@ -330,7 +330,9 @@ public extension TunerController {
         if wasRunning {
             stop()
         }
-        applyInputDevice()
+        #if os(macOS)
+        if !engine.isRunning { rebuildAudioEngine() }
+        #endif
         if wasRunning {
             Task { await start() }
         }
@@ -369,15 +371,16 @@ public extension TunerController {
         return hardware > 0 ? hardware : 48_000
     }
 
-    func applyInputDevice() {
+    func applyInputDevice(id: String?) throws {
         #if os(macOS)
-        guard let id = selectedInputDeviceID else { return }
+        guard let id else { return }
         // `AVAudioNode.audioUnit` is the only way to reach the HAL unit and set its input
         // device; it is deprecated but still the supported route for this.
         let applied = AudioInputDevices.select(deviceID: id, on: engine.inputNode.audioUnit)
         TunerLog.trace("input device \(id) \(applied ? "selected" : "could not be selected")")
+        guard applied else { throw TunerError.noInputAvailable }
         #elseif os(iOS)
-        if let id = selectedInputDeviceID {
+        if let id {
             let applied = AudioInputDevices.select(deviceID: id)
             TunerLog.trace("input device \(id) \(applied ? "selected" : "could not be selected")")
         }

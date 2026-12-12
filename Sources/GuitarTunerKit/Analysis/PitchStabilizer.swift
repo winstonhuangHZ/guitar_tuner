@@ -30,6 +30,7 @@ public struct PitchStabilizer: Sendable {
     private var lastFrequency: Double?
     private var lastUpdate: TimeInterval?
     private var pendingJump: Double?
+    private var pendingOnset: (frequency: Double, time: TimeInterval)?
 
     public init(configuration: PitchStabilizerConfiguration = .default) {
         self.configuration = configuration
@@ -44,8 +45,23 @@ public struct PitchStabilizer: Sendable {
     public mutating func process(_ analysis: PitchAnalysis, at time: TimeInterval) -> StabilizedPitch {
         guard let frequency = analysis.frequency, frequency.isFinite, frequency > 0 else {
             pendingJump = nil
+            pendingOnset = nil
             return holdOrClear(analysis: analysis, at: time)
         }
+
+        // A clean attack can show immediately. A marginal first frame often contains
+        // pick noise or a harmonic, so require one nearby reading before showing it.
+        if lastFrequency == nil, analysis.clarity < 0.80 {
+            let confirmed = pendingOnset.map {
+                time >= $0.time && time - $0.time <= 0.12
+                    && abs(NoteMath.cents(from: frequency, to: $0.frequency)) <= 35
+            } ?? false
+            if !confirmed {
+                pendingOnset = (frequency, time)
+                return holdOrClear(analysis: analysis, at: time)
+            }
+        }
+        pendingOnset = nil
 
         if let last = lastFrequency,
            abs(NoteMath.cents(from: frequency, to: last)) > configuration.resetThresholdCents {
@@ -65,11 +81,12 @@ public struct PitchStabilizer: Sendable {
             history.removeFirst(history.count - configuration.medianWindow)
         }
 
-        lastFrequency = frequency
+        let stableFrequency = median(of: history)
+        lastFrequency = stableFrequency
         lastUpdate = time
 
         return StabilizedPitch(
-            frequency: median(of: history),
+            frequency: stableFrequency,
             rawFrequency: frequency,
             clarity: analysis.clarity,
             analysis: analysis,
@@ -82,6 +99,7 @@ public struct PitchStabilizer: Sendable {
         lastFrequency = nil
         lastUpdate = nil
         pendingJump = nil
+        pendingOnset = nil
     }
 
     private mutating func holdOrClear(analysis: PitchAnalysis, at time: TimeInterval) -> StabilizedPitch {

@@ -55,7 +55,7 @@ func runBendSessionChecks(_ runner: CheckRunner) {
     frame(rms: 0.02, count: 6)
     frame(0, rms: 0.02, held: true)
     runner.equal(trainer.state, .armed, "an untracked pluck attack does not require muting")
-    pitch(0, count: 4)
+    pitch(0, count: 3)
     runner.equal(trainer.state, .acquiring, "a pluck needs a stable window")
     frame(rms: 0.018)
     pitch(0, count: 3)
@@ -97,7 +97,7 @@ func runBendSessionChecks(_ runner: CheckRunner) {
     pitch(110, count: 14)
     runner.equal(trainer.state, .waitingForMute, "a moving pitch settling at the top cannot lock")
     mute()
-    pitch(0, count: 4)
+    pitch(0, count: 3)
     frame(rms: 0.018, count: 4)
     pitch(0, count: 14)
     runner.equal(trainer.state, .waitingForMute, "a dropout interrupts baseline acquisition")
@@ -108,7 +108,7 @@ func runBendSessionChecks(_ runner: CheckRunner) {
     frame(playback: true, count: 10)
     runner.equal(trainer.state, .waitingForMute, "quiet frames during reference playback do not arm")
     mute()
-    pitch(0, count: 4)
+    pitch(0, count: 3)
     clock += 1
     pitch(0, count: 14)
     runner.equal(trainer.state, .waitingForMute, "an analysis gap cannot become a fresh onset")
@@ -121,4 +121,11 @@ func runBendSessionChecks(_ runner: CheckRunner) {
     mute()
     runner.equal(trainer.state, .armed, "muting before the bend also re-arms")
     runner.equal(completions.count, 1, "the aborted and invalid runs produced no further save events")
+
+    trainer.reset()
+    pitch(-1200, count: 1)
+    frame(0, rms: 0.02, held: true)
+    pitch(0, count: 4)
+    runner.equal(trainer.state, .measuring, "an octave error during the attack does not reject the same pluck")
+    runner.near(trainer.display.baseFrequency ?? 0, 220, accuracy: 0.01, "the attack error is excluded from the baseline")
 }
