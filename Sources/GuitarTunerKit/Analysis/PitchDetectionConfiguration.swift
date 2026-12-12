@@ -43,6 +43,13 @@ public struct PitchDetectionConfiguration: Sendable, Equatable {
     }
 
     public static let `default` = PitchDetectionConfiguration()
+    public static let liveUpdateInterval: TimeInterval = 0.05
+
+    /// Four periods at the lowest supported frequency, within the live window bounds.
+    public func liveWindowSize(sampleRate: Double) -> Int {
+        let periods = Int(4 * sampleRate / max(minFrequency, 1))
+        return min(max(Self.default.analysisWindowSize, periods), 16384)
+    }
 }
 
 /// One frame of analysis: level information is always produced, a frequency only when

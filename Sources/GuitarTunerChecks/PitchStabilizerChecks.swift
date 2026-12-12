@@ -40,34 +40,6 @@ func runPitchStabilizerChecks(_ runner: CheckRunner) {
     }
     runner.near(smoothed ?? .nan, 110, accuracy: 0.001, "median rejects a single outlier frame")
 
-    stabilizer = PitchStabilizer()
-    let attack = stabilizer.process(pitched(109.429, clarity: 0.622), at: 0.05)
-    runner.isNil(attack.frequency, "a marginal first frame cannot flash the wrong string")
-    runner.isNotNil(attack.rawFrequency, "the provisional frame keeps its raw detector output")
-    let clearNote = stabilizer.process(pitched(232.653, clarity: 0.921), at: 0.10)
-    runner.near(clearNote.frequency ?? .nan, 232.653, accuracy: 0.001, "the next clear frame shows without waiting")
-
-    stabilizer.reset()
-    runner.isNil(stabilizer.process(pitched(110, clarity: 0.67), at: 0).frequency, "a weaker note waits one frame")
-    let quietNote = stabilizer.process(pitched(110.2, clarity: 0.69), at: 0.05)
-    runner.near(quietNote.frequency ?? .nan, 110.2, accuracy: 0.001, "two consistent weaker frames can show")
-
-    stabilizer.reset()
-    for index in 0..<4 {
-        let noise = stabilizer.process(pitched(170, rms: 0.0002), at: Double(index) * 0.05)
-        runner.isNil(noise.frequency, "a brief quiet periodic burst never acquires")
-    }
-    _ = stabilizer.process(gatedAnalysis(), at: 0.2)
-    var quietReading: StabilizedPitch?
-    for index in 0..<5 {
-        quietReading = stabilizer.process(pitched(110, rms: 0.0001), at: 0.3 + Double(index) * 0.05)
-    }
-    runner.near(quietReading?.frequency ?? 0, 110, accuracy: 0.001, "a persistent weak note still acquires")
-    let quietJump = stabilizer.process(pitched(220, rms: 0.0002), at: 0.55)
-    runner.expect(quietJump.isHeld, "an isolated weak octave jump keeps the last reading")
-    let resumed = stabilizer.process(pitched(109.9, clarity: 0.72, rms: 0.00008), at: 0.6)
-    runner.expect(!resumed.isHeld, "a matching quiet tail continues as a live reading")
-
     // A real drift has to come through.
     stabilizer = PitchStabilizer()
     for frequency in [108.0, 109.0, 110.0, 111.0, 112.0, 113.0] {
@@ -79,13 +51,8 @@ func runPitchStabilizerChecks(_ runner: CheckRunner) {
     stabilizer = PitchStabilizer()
     _ = stabilizer.process(pitched(82.4069), at: 0)
     _ = stabilizer.process(pitched(82.4069), at: 0.05)
-    let transient = stabilizer.process(pitched(329.6276), at: 0.1)
-    runner.expect(transient.isHeld, "one large jump is held pending confirmation")
-    let jumped = stabilizer.process(pitched(329.6276), at: 0.15)
-    runner.near(jumped.frequency ?? .nan, 329.6276, accuracy: 0.5, "confirmed string change clears the history")
-    _ = stabilizer.process(pitched(80), at: 0.2)
-    let recovered = stabilizer.process(pitched(329.6276), at: 0.25)
-    runner.near(recovered.frequency ?? .nan, 329.6276, accuracy: 0.5, "isolated jump does not replace the tracked note")
+    let jumped = stabilizer.process(pitched(329.6276), at: 0.1)
+    runner.near(jumped.frequency ?? .nan, 329.6276, accuracy: 0.5, "string change clears the history")
 
     // Holding a reading through a brief dropout.
     stabilizer = PitchStabilizer()

@@ -67,10 +67,14 @@ public struct TunerEvaluator: Sendable {
             return reading
         }
 
-        // Far-away or invalid measurements are not useful tuning instructions.
-        guard match.cents.isFinite, abs(match.cents) <= 4800 else {
+        // Apply this after harmonic folding. An unrelated measured note can still
+        // be shown, without telling the player to pull the selected string up to it.
+        guard match.cents.isFinite, (-1200...600).contains(match.cents) else {
             currentTargetID = nil
-            reading.frequency = nil
+            reading.note = NoteMath.nearestNote(
+                forFrequency: frequency,
+                referencePitch: selection.referencePitch
+            )?.note
             return reading
         }
         currentTargetID = match.target.id

@@ -141,7 +141,9 @@ func runCapoChecks(_ runner: CheckRunner) {
     // Locking a string still works with a capo.
     var locked = selection
     locked.stringSelection = .locked(5)
-    let lockedReading = evaluator.evaluate(stabilized, selection: locked, timestamp: 0)
+    var firstString = stabilized
+    firstString.frequency = NoteMath.frequency(midiNumber: 66)
+    let lockedReading = evaluator.evaluate(firstString, selection: locked, timestamp: 0)
     runner.equal(lockedReading.target?.noteName, "F♯4", "locked 1st string with capo 2 targets F♯4")
 }
 

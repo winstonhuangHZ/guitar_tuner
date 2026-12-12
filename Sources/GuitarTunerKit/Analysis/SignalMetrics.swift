@@ -77,7 +77,6 @@ public enum SignalMetrics {
 /// tails and the gaps between them), which is exactly the information we want.
 public struct NoiseFloorEstimator: Sendable, Equatable {
     public var initialFloor: Double
-    /// Some microphone routes deliver quiet but usable PCM well below -66 dBFS.
     public var minimumFloor: Double
     public var maximumFloor: Double
     /// Gate = floor x multiplier.
@@ -98,7 +97,7 @@ public struct NoiseFloorEstimator: Sendable, Equatable {
 
     public init(
         initialFloor: Double = 0.001,
-        minimumFloor: Double = 0.00001,
+        minimumFloor: Double = 0.0005,
         maximumFloor: Double = 0.05,
         multiplier: Double = 3.0,
         ambientHeadroom: Double = 3.0,

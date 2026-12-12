@@ -29,16 +29,6 @@ public struct PitchStabilizer: Sendable {
     private var history: [Double] = []
     private var lastFrequency: Double?
     private var lastUpdate: TimeInterval?
-    private var pendingJump: Double?
-    private var pendingOnset: (frequency: Double, time: TimeInterval)?
-    private var quietCandidate: QuietCandidate?
-
-    private struct QuietCandidate: Sendable {
-        let frequency: Double
-        let start: TimeInterval
-        var last: TimeInterval
-        var frames: Int
-    }
 
     public init(configuration: PitchStabilizerConfiguration = .default) {
         self.configuration = configuration
@@ -51,90 +41,25 @@ public struct PitchStabilizer: Sendable {
     public var isTracking: Bool { lastFrequency != nil }
 
     public mutating func process(_ analysis: PitchAnalysis, at time: TimeInterval) -> StabilizedPitch {
-        guard let frequency = analysis.frequency, frequency.isFinite, frequency > 0 else {
-            pendingJump = nil
-            pendingOnset = nil
-            quietCandidate = nil
+        guard let frequency = analysis.frequency else {
             return holdOrClear(analysis: analysis, at: time)
         }
 
-        // Below the old minimum gate, a clearly periodic but brief room sound can
-        // look like a note. Let a quiet string through after sustained agreement.
-        let isQuiet = analysis.rms < 0.0015
-        let followsTrackedPitch = lastFrequency.map {
-            abs(NoteMath.cents(from: frequency, to: $0)) <= 45
-        } ?? false
-        if isQuiet {
-            if followsTrackedPitch {
-                quietCandidate = nil
-                guard analysis.clarity >= 0.65 else { return holdOrClear(analysis: analysis, at: time) }
-            } else {
-                pendingJump = nil
-                guard analysis.clarity >= 0.80 else {
-                    quietCandidate = nil
-                    return holdOrClear(analysis: analysis, at: time)
-                }
-                if var candidate = quietCandidate, time >= candidate.last, time - candidate.last <= 0.11,
-                   abs(NoteMath.cents(from: frequency, to: candidate.frequency)) <= 25 {
-                    candidate.last = time
-                    candidate.frames += 1
-                    quietCandidate = candidate
-                } else {
-                    quietCandidate = QuietCandidate(frequency: frequency, start: time, last: time, frames: 1)
-                }
-                guard let candidate = quietCandidate, candidate.frames >= 5,
-                      time - candidate.start >= 0.18 else { return holdOrClear(analysis: analysis, at: time) }
-                history.removeAll(keepingCapacity: true)
-                quietCandidate = nil
-                pendingOnset = nil
-                return accept(frequency, analysis: analysis, at: time)
-            }
-        } else {
-            quietCandidate = nil
-        }
-
-        // A clean attack can show immediately. A marginal first frame often contains
-        // pick noise or a harmonic, so require one nearby reading before showing it.
-        if lastFrequency == nil, analysis.clarity < 0.80 {
-            let confirmed = pendingOnset.map {
-                time >= $0.time && time - $0.time <= 0.12
-                    && abs(NoteMath.cents(from: frequency, to: $0.frequency)) <= 35
-            } ?? false
-            if !confirmed {
-                pendingOnset = (frequency, time)
-                return holdOrClear(analysis: analysis, at: time)
-            }
-        }
-        pendingOnset = nil
-
         if let last = lastFrequency,
            abs(NoteMath.cents(from: frequency, to: last)) > configuration.resetThresholdCents {
-            if let pendingJump, abs(NoteMath.cents(from: frequency, to: pendingJump)) < 80 {
-                history.removeAll(keepingCapacity: true)
-                self.pendingJump = nil
-            } else {
-                pendingJump = frequency
-                return holdOrClear(analysis: analysis, at: time)
-            }
-        } else {
-            pendingJump = nil
+            history.removeAll(keepingCapacity: true)
         }
 
-        return accept(frequency, analysis: analysis, at: time)
-    }
-
-    private mutating func accept(_ frequency: Double, analysis: PitchAnalysis, at time: TimeInterval) -> StabilizedPitch {
         history.append(frequency)
         if history.count > configuration.medianWindow {
             history.removeFirst(history.count - configuration.medianWindow)
         }
 
-        let stableFrequency = median(of: history)
-        lastFrequency = stableFrequency
+        lastFrequency = frequency
         lastUpdate = time
 
         return StabilizedPitch(
-            frequency: stableFrequency,
+            frequency: median(of: history),
             rawFrequency: frequency,
             clarity: analysis.clarity,
             analysis: analysis,
@@ -146,9 +71,6 @@ public struct PitchStabilizer: Sendable {
         history.removeAll(keepingCapacity: true)
         lastFrequency = nil
         lastUpdate = nil
-        pendingJump = nil
-        pendingOnset = nil
-        quietCandidate = nil
     }
 
     private mutating func holdOrClear(analysis: PitchAnalysis, at time: TimeInterval) -> StabilizedPitch {

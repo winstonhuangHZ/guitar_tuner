@@ -7,6 +7,7 @@ private struct PluckSequence {
     var samples: [Float] = []
     /// Sample ranges where the string is actually ringing (the attack plus the body).
     var soundingRanges: [Range<Int>] = []
+    var sustainedRanges: [Range<Int>] = []
     var sampleRate: Double = 48_000
 
     init(
@@ -50,6 +51,7 @@ private struct PluckSequence {
             }
 
             soundingRanges.append(start..<(start + attackCount + ringCount))
+            sustainedRanges.append((start + attackCount)..<(start + attackCount + ringCount))
 
             // Room tone between notes.
             for _ in 0..<gapCount {
@@ -63,14 +65,16 @@ private struct PluckSequence {
 /// sequence, exactly the way `AnalysisPipeline` does, and reports what came out.
 private struct GateSimulation {
     struct Result {
-        var detectedFrames: [Int] = []
+        var liveSustainFrames = 0
+        var heldSustainFrames = 0
+        var silenceFalsePositives = 0
+        var silenceFrames = 0
         var frequencies: [Double] = []
         var gateAtEnd: Double = 0
         var floorAtEnd: Double = 0
         var firstPluckDetected = false
         var lastPluckDetected = false
         var soundingFrameCount = 0
-        var gateAfterFirstPluck: Double = 0
     }
 
     static func run(
@@ -83,49 +87,39 @@ private struct GateSimulation {
         var stabilizer = PitchStabilizer()
         var estimator = NoiseFloorEstimator()
 
-        let windowSize = configuration.analysisWindowSize
-        let hop = Int(configuration.analysisWindowSize / 2) // 20 Hz-ish at 48 kHz
-        var frame = [Float](repeating: 0, count: windowSize)
-        var frameIndex = 0
-        var offset = windowSize
-        let soundingRanges = sequence.soundingRanges
+        let windowSize = configuration.liveWindowSize(sampleRate: sequence.sampleRate)
+        detector.configuration.analysisWindowSize = windowSize
+        let hop = Int((sequence.sampleRate * PitchDetectionConfiguration.liveUpdateInterval).rounded())
 
-        while offset <= sequence.samples.count {
-            let start = offset - windowSize
-            for index in 0..<windowSize { frame[index] = sequence.samples[start + index] }
-
-            // Mirrors AnalysisPipeline: easier to keep a note than to start one.
-            let clarity = stabilizer.isTracking
-                ? configuration.retentionClarity
-                : configuration.minimumClarity
+        for offset in stride(from: hop, through: sequence.samples.count, by: hop) {
+            let start = max(0, offset - windowSize)
+            let time = Double(offset) / sequence.sampleRate
+            let clarity = stabilizer.isTracking ? configuration.retentionClarity : configuration.minimumClarity
             let analysis = detector.analyze(
-                samples: frame,
+                samples: Array(sequence.samples[start..<offset]),
                 sampleRate: sequence.sampleRate,
                 gate: estimator.gate,
-                minimumClarity: clarity,
-                trackingFrequency: stabilizer.lastStableFrequency
+                minimumClarity: clarity
             )
             estimator.update(rms: analysis.rms, isSignalPresent: analysis.frequency != nil)
-            let stabilized = stabilizer.process(analysis, at: Double(frameIndex) * 0.05)
+            let stabilized = stabilizer.process(analysis, at: time)
+            let liveFrequency = stabilized.isHeld ? nil : stabilized.frequency
 
-            let sounding = soundingRanges.contains { $0.contains(offset - 1) }
-            if sounding { result.soundingFrameCount += 1 }
-
-            if let frequency = stabilized.frequency {
-                result.detectedFrames.append(frameIndex)
-                result.frequencies.append(frequency)
-                if frameIndex < 40, !result.firstPluckDetected { result.firstPluckDetected = true }
+            if let pluck = sequence.sustainedRanges.firstIndex(where: { $0.contains(offset - 1) }) {
+                result.soundingFrameCount += 1
+                if stabilized.isHeld { result.heldSustainFrames += 1 }
+                if let liveFrequency {
+                    result.liveSustainFrames += 1
+                    result.frequencies.append(liveFrequency)
+                    if pluck == 0 { result.firstPluckDetected = true }
+                    if pluck == plucks - 1 { result.lastPluckDetected = true }
+                }
             }
-
-            // Which pluck does this frame belong to?
-            let pluckIndex = soundingRanges.firstIndex { $0.contains(offset - 1) }
-            if let pluckIndex, pluckIndex == plucks - 1, stabilized.frequency != nil {
-                result.lastPluckDetected = true
+            // Only score silence when the entire analysis window is outside the pluck.
+            if !sequence.soundingRanges.contains(where: { $0.overlaps(start..<offset) }) {
+                result.silenceFrames += 1
+                if liveFrequency != nil { result.silenceFalsePositives += 1 }
             }
-            if let pluckIndex, pluckIndex == 0, frameIndex > 4 { result.gateAfterFirstPluck = estimator.gate }
-
-            offset += hop
-            frameIndex += 1
         }
 
         result.gateAtEnd = estimator.gate
@@ -175,55 +169,26 @@ func runAdaptiveGateChecks(_ runner: CheckRunner) {
     }
     runner.less(estimator.floor, 0.001, "the floor follows the room down again")
 
-    // A sustained tone that drops below the acquisition gate should remain live
-    // when it matches the pitch already established by the pluck.
-    func softTone(_ frequency: Double) -> [Float] {
-        (0..<4096).map { Float(0.004 * sin(2 * .pi * frequency * Double($0) / 48_000)) }
-    }
-    var detector = PitchDetector()
-    let sustaining = softTone(110)
-    let gate = 0.0045
-    let untracked = detector.analyze(samples: sustaining, sampleRate: 48_000, gate: gate)
-    runner.isNil(untracked.frequency, "quiet input cannot acquire a new note")
-    let tracked = detector.analyze(samples: sustaining, sampleRate: 48_000, gate: gate,
-                                   trackingFrequency: 110)
-    runner.near(tracked.frequency ?? 0, 110, accuracy: 0.5, "a ringing string remains live below its onset gate")
-    runner.expect(!tracked.isGated, "the sustained note is measured rather than held")
-    let other = detector.analyze(samples: softTone(146.8), sampleRate: 48_000, gate: gate,
-                                 trackingFrequency: 110)
-    runner.isNil(other.frequency, "an unrelated quiet pitch does not replace the tracked note")
-    let silence = detector.analyze(samples: [Float](repeating: 0, count: 4096),
-                                   sampleRate: 48_000, gate: gate, trackingFrequency: 110)
-    runner.isNil(silence.frequency, "silence still expires")
-
-    // Measured on the built-in microphone: background near -95 dBFS and a
-    // clearly periodic test tone around -80 dBFS. The old floor gated both.
-    estimator = NoiseFloorEstimator(multiplier: 2.5)
-    for _ in 0..<40 { estimator.update(rms: 0.000018, isSignalPresent: false) }
-    let quietAudio = (0..<4096).map { Float(0.00014 * sin(2 * .pi * 220 * Double($0) / 48_000)) }
-    let quietPitch = detector.analyze(samples: quietAudio, sampleRate: 48_000, gate: estimator.gate)
-    runner.near(quietPitch.frequency ?? 0, 220, accuracy: 1, "a clear pitch at -80 dBFS can acquire in a quiet room")
-
     // MARK: Repeated plucks keep working
 
     let plucks = 8
-    let sequence = PluckSequence(fundamental: 82.4069, plucks: plucks)
-    let simulation = GateSimulation.run(sequence: sequence, plucks: plucks)
-
-    runner.expect(simulation.firstPluckDetected, "the first pluck is detected")
-    runner.expect(
-        simulation.lastPluckDetected,
-        "the last of \(plucks) plucks is still detected (gate \(String(format: "%.5f", simulation.gateAtEnd)) vs floor \(String(format: "%.5f", simulation.floorAtEnd)))"
-    )
-    runner.less(
-        simulation.gateAtEnd,
-        0.01,
-        "the gate stays well below playing level after \(plucks) plucks (gate \(String(format: "%.5f", simulation.gateAtEnd)))"
-    )
-
-    let coverage = Double(simulation.detectedFrames.count) / Double(max(simulation.soundingFrameCount, 1))
-    runner.greater(coverage, 0.85, "most of the ringing time produces a reading (coverage \(String(format: "%.2f", coverage)))")
-
-    let offPitch = simulation.frequencies.filter { abs(NoteMath.cents(from: $0, to: 82.4069)) > 40 }
-    runner.equal(offPitch.count, 0, "every reading stays within 40 cents of the string")
+    let profile = AnalysisProfile.make(inputMode: .microphone, selection: .default)
+    var configuration = PitchDetectionConfiguration.default
+    configuration.minFrequency = profile.minFrequency
+    configuration.maxFrequency = profile.maxFrequency
+    for rate in [44_100.0, 48_000.0] {
+        let sequence = PluckSequence(fundamental: 82.4069, plucks: plucks, sampleRate: rate)
+        let result = GateSimulation.run(sequence: sequence, plucks: plucks, configuration: configuration)
+        let label = "\(Int(rate)) Hz"
+        runner.expect(result.firstPluckDetected, "\(label): the first pluck has a live estimate")
+        runner.expect(result.lastPluckDetected, "\(label): the eighth pluck has a live estimate")
+        runner.less(result.gateAtEnd, 0.01, "\(label): repeated plucks do not drive the gate up")
+        let coverage = Double(result.liveSustainFrames) / Double(max(result.soundingFrameCount, 1))
+        runner.greater(coverage, 0.7,
+            "\(label): live sustain coverage \(result.liveSustainFrames)/\(result.soundingFrameCount), with \(result.heldSustainFrames) held")
+        runner.expect(result.silenceFrames > 0, "\(label): includes windows with only room noise")
+        runner.equal(result.silenceFalsePositives, 0, "\(label): room noise produces no live pitch")
+        let offPitch = result.frequencies.filter { abs(NoteMath.cents(from: $0, to: 82.4069)) > 40 }
+        runner.equal(offPitch.count, 0, "\(label): live measurements stay within 40 cents")
+    }
 }

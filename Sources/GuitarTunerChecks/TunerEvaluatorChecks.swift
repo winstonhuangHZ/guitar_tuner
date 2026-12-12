@@ -63,9 +63,11 @@ func runTunerEvaluatorChecks(_ runner: CheckRunner) {
     // Locked strings ignore closer neighbours — that is the point of locking one.
     var locked = TuningSelection.default
     locked.stringSelection = .locked(5) // 1st string, E4
+    let detuned = evaluate(293.6648, selection: locked, evaluator: &evaluator)
+    runner.equal(detuned.target?.noteName, "E4", "locked string is used for a plausible deviation")
+    runner.near(detuned.cents ?? 0, -200, accuracy: 0.05, "two semitones flat remains measurable")
     let wrongString = evaluate(110.0, selection: locked, evaluator: &evaluator)
-    runner.equal(wrongString.target?.noteName, "E4", "locked string is used")
-    runner.less(wrongString.cents ?? 0, -1800, "110 Hz against E4 is far flat")
+    runner.isNil(wrongString.cents, "an unrelated low string gives no guidance for E4")
 
     var lockedSecond = TuningSelection.default
     lockedSecond.stringSelection = .locked(1) // A2
@@ -185,6 +187,11 @@ func runHarmonicFoldChecks(_ runner: CheckRunner) {
     let lockedHarmonic = evaluate(lowE * 2, selection: locked, evaluator: &evaluator)
     runner.equal(lockedHarmonic.target?.noteName, "E2", "with the 6th string locked the harmonic reads as E2")
     runner.near(lockedHarmonic.cents ?? .nan, 0, accuracy: 0.05, "locked harmonic reads in tune")
+
+    let unrelated = evaluate(1250, selection: locked, evaluator: &evaluator)
+    runner.isNil(unrelated.cents, "an unrelated high frequency gives no tuning direction")
+    runner.isNil(unrelated.target, "an out-of-range note is not assigned to the locked string")
+    runner.near(unrelated.frequency ?? 0, 1250, accuracy: 0.01, "the measured input frequency remains visible")
 
     // A string that is genuinely far off still reports its real deviation.
     let wayFlat = evaluate(lowE * CheckSignals.ratio(forCents: -120), evaluator: &evaluator)

@@ -46,9 +46,9 @@ let renderBuffer = AVAudioPCMBuffer(pcmFormat: engine.manualRenderingFormat, fra
 var config = PitchDetectionConfiguration.default
 config.minFrequency = profile.minFrequency
 config.maxFrequency = profile.maxFrequency
-config.analysisWindowSize = min(max(config.analysisWindowSize, Int(4 * sampleRate / profile.minFrequency)), 16384)
+config.analysisWindowSize = config.liveWindowSize(sampleRate: sampleRate)
 var detector = PitchDetector(configuration: config)
-let gateMultiplier = CommandLine.arguments.count >= 6 ? (Double(CommandLine.arguments[5]) ?? -1) : 4.5
+let gateMultiplier = CommandLine.arguments.count >= 6 ? (Double(CommandLine.arguments[5]) ?? -1) : NoiseFloorEstimator().multiplier
 guard (2...8).contains(gateMultiplier) else { fatalError("Gate multiplier must be between 2 and 8") }
 var gate = NoiseFloorEstimator(multiplier: gateMultiplier)
 let runBend = CommandLine.arguments.count >= 7 && CommandLine.arguments[6] == "bend"
@@ -65,7 +65,7 @@ let chromaAnalyzer = ChromaAnalyzer()
 let chordDetector = ChordDetector()
 let windowSize = max(config.analysisWindowSize, SpectrumAnalyzer().windowSize)
 let ring = AudioSampleRingBuffer(capacity: max(1 << 16, windowSize * 2), sampleRate: sampleRate)
-let interval = Int((sampleRate * 0.05).rounded())
+let interval = Int((sampleRate * PitchDetectionConfiguration.liveUpdateInterval).rounded())
 var frames: Int64 = 0
 var nextAnalysis = interval
 var frameIndex = 0
@@ -98,8 +98,7 @@ while frames < file.length {
     guard n >= config.minimumSampleCount else { continue }
     let pitchStart = DispatchTime.now().uptimeNanoseconds
     let analysis = detector.analyze(samples: snapshot, sampleRate: sampleRate, gate: gate.gate,
-        minimumClarity: stabilizer.isTracking ? config.retentionClarity : config.minimumClarity,
-        trackingFrequency: stabilizer.lastStableFrequency)
+        minimumClarity: stabilizer.isTracking ? config.retentionClarity : config.minimumClarity)
     gate.update(rms: analysis.rms, isSignalPresent: analysis.frequency != nil)
     let time = Double(frames) / sampleRate
     let stable = stabilizer.process(analysis, at: time)

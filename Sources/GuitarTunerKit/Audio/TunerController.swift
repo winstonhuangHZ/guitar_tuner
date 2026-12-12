@@ -58,10 +58,12 @@ public final class TunerController {
     // MARK: - Observable state
 
     /// Higher values reject more background noise, but may miss quiet notes.
-    public var noiseRejection: Double = UserDefaults.standard.object(forKey: "noiseRejection") as? Double ?? 4.5 {
+    // Start this calibration at the historical gate. Keep subsequent slider choices.
+    private static let noiseRejectionKey = "noiseRejection.septemberBaseline"
+    public var noiseRejection: Double = UserDefaults.standard.object(forKey: noiseRejectionKey) as? Double ?? NoiseFloorEstimator().multiplier {
         didSet {
             let value = min(max(noiseRejection, 2), 8)
-            UserDefaults.standard.set(value, forKey: "noiseRejection")
+            UserDefaults.standard.set(value, forKey: Self.noiseRejectionKey)
             pipeline.setNoiseGateMultiplier(value)
         }
     }

@@ -35,7 +35,7 @@ final class AnalysisPipeline: @unchecked Sendable {
     init(
         ringBuffer: AudioSampleRingBuffer,
         selection: TuningSelection,
-        updateInterval: TimeInterval = 0.05
+        updateInterval: TimeInterval = PitchDetectionConfiguration.liveUpdateInterval
     ) {
         self.ringBuffer = ringBuffer
         self.selection = selection
@@ -162,8 +162,7 @@ final class AnalysisPipeline: @unchecked Sendable {
             samples: frame,
             sampleRate: sampleRate,
             gate: noiseFloor.gate,
-            minimumClarity: clarityThreshold,
-            trackingFrequency: stabilizer.lastStableFrequency
+            minimumClarity: clarityThreshold
         )
         noiseFloor.update(rms: analysis.rms, isSignalPresent: analysis.frequency != nil)
 
@@ -197,9 +196,7 @@ final class AnalysisPipeline: @unchecked Sendable {
     /// 43 ms period, so four periods already need ~170 ms — twice the default 4096-sample
     /// window at 48 kHz. The window grows with the tuning and stays where it is otherwise.
     private func updateAnalysisWindow(sampleRate: Double) {
-        let minFrequency = max(detector.configuration.minFrequency, 1)
-        let needed = Int(4 * sampleRate / minFrequency)
-        let target = min(max(PitchDetectionConfiguration.default.analysisWindowSize, needed), 16384)
+        let target = detector.configuration.liveWindowSize(sampleRate: sampleRate)
         if detector.configuration.analysisWindowSize != target {
             detector.configuration.analysisWindowSize = target
         }
