@@ -14,11 +14,6 @@ public struct ChordPracticeView: View {
     @State private var selectedIndex = 0
     @State private var isSearching = false
     @State private var showFingers = false
-    @State private var checkedString: Int?
-    @State private var checkStarted: TimeInterval = 0
-    @State private var checkedPitch: Double?
-    @State private var checkReady = false
-
     public init(controller: TunerController) { self.controller = controller }
 
     private var selectedVoicing: ChordVoicing? {
@@ -53,7 +48,7 @@ public struct ChordPracticeView: View {
                     } else if let voicing = selectedVoicing {
                         diagramCard(voicing)
                         LiveChordCard(controller: controller, voicing: voicing)
-                        stringCheckCard(voicing)
+                        ChordShapeCheckPanel(controller: controller, voicing: voicing).id(voicing)
                     } else {
                         Text(controller.preset.isChromatic
                              ? "Select a tuning with fixed strings on the Tuner page to find chord shapes."
@@ -69,7 +64,6 @@ public struct ChordPracticeView: View {
         .task(id: searchKey) { await searchShapes() }
         .onChange(of: chordChoice) { _, choice in quick.remember(chord: choice) }
         .onChange(of: selectedIndex) { _, _ in selectShape() }
-        .modifier(StringCheckObserver(controller: controller, onReading: updateStringCheck))
         .onDisappear {
             controller.stopPracticeReference(owner: captureOwner)
             controller.practiceTarget = nil
@@ -105,7 +99,7 @@ public struct ChordPracticeView: View {
                         .frame(maxWidth: .infinity)
                     VStack(spacing: 16) {
                         LiveChordCard(controller: controller, voicing: voicing)
-                        stringCheckCard(voicing)
+                        ChordShapeCheckPanel(controller: controller, voicing: voicing).id(voicing)
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -231,49 +225,6 @@ public struct ChordPracticeView: View {
         }.tunerCard()
     }
 
-    private func stringCheckCard(_ voicing: ChordVoicing) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Check one string").tunerSectionTitle()
-            Text("Select a sounding string, mute all strings briefly, then pluck only that string while holding the shape.")
-                .font(.caption).foregroundStyle(.secondary)
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack {
-                    ForEach(Array(voicing.frets.indices), id: \.self) { index in
-                        if let note = voicing.note(forStringIndex: index) {
-                            Button("\(voicing.frets.count - index): \(note.description())") {
-                                checkedString = index
-                                checkedPitch = nil
-                                checkReady = false
-                                checkStarted = Date.timeIntervalSinceReferenceDate
-                            }
-                            .buttonStyle(ToolkitButtonStyle())
-                            .tint(checkedString == index ? TunerTheme.accent : .secondary)
-                        }
-                    }
-                }
-            }
-            if let index = checkedString, let expected = voicing.note(forStringIndex: index) {
-                if let pitch = checkedPitch {
-                    let target = NoteMath.frequency(of: expected, referencePitch: controller.referencePitch)
-                    let cents = NoteMath.cents(from: pitch, to: target)
-                    if abs(cents) <= 35 {
-                        Text("Pitch matches \(expected.description()) (\(Int(cents.rounded())) ¢).")
-                            .foregroundStyle(TunerTheme.inTune)
-                    } else {
-                        let heard = NoteMath.nearestNote(forFrequency: pitch, referencePitch: controller.referencePitch)?.note.description() ?? "—"
-                        Text("Heard \(heard); expected \(expected.description()). Try plucking again.")
-                            .foregroundStyle(.secondary)
-                    }
-                } else {
-                    Text(checkReady ? "Waiting for string \(voicing.frets.count - index) · \(expected.description())…" : "Mute the strings briefly, then pluck string \(voicing.frets.count - index).")
-                        .foregroundStyle(.secondary)
-                }
-            }
-            Text("The microphone cannot verify which physical string you plucked; identical pitches are indistinguishable.")
-                .font(.caption).foregroundStyle(.secondary)
-        }.tunerCard()
-    }
-
     @MainActor private func searchShapes() async {
         isSearching = true
         voicings = []
@@ -297,21 +248,7 @@ public struct ChordPracticeView: View {
     }
 
     private func selectShape() {
-        checkedString = nil
-        checkedPitch = nil
-        checkReady = false
         controller.practiceTarget = selectedVoicing
-    }
-
-    private func updateStringCheck(_ reading: TunerReading) {
-        guard checkedString != nil, Date.timeIntervalSinceReferenceDate - checkStarted > 0.25 else { return }
-        if reading.rms < reading.gate {
-            checkReady = true
-            return
-        }
-        guard checkReady, !reading.isHeld, reading.clarity >= 0.55, let frequency = reading.frequency,
-              frequency.isFinite, frequency > 0 else { return }
-        checkedPitch = frequency
     }
 }
 
@@ -364,14 +301,162 @@ private struct LiveChordCard: View {
     }
 }
 
-/// Observes pitch separately so the chord diagram is not recomputed on every frame.
-private struct StringCheckObserver: ViewModifier {
-    var controller: TunerController
-    var onReading: (TunerReading) -> Void
+/// Only this panel observes fast pitch readings. The chord diagram and library are stable.
+private struct ChordShapeCheckPanel: View {
+    let controller: TunerController
+    let voicing: ChordVoicing
 
-    func body(content: Content) -> some View {
-        content.onChange(of: controller.reading) { _, reading in onReading(reading) }
+    @State private var capture = ShapeCapture()
+    @State private var shapeStatus: ShapeStatus?
+    @State private var checkedString: Int?
+    @State private var checkStarted: TimeInterval = 0
+    @State private var checkedPitch: Double?
+    @State private var checkReady = false
+
+    // Acquisition changes each frame. Publish just the fields the panel draws.
+    private final class ShapeCapture {
+        var check: ChordShapeCheck?
     }
+
+    private struct ShapeStatus: Equatable {
+        let completed: Int
+        let total: Int
+        let current: ChordShapeCheck.Step?
+        let wrong: Note?
+
+        init(_ check: ChordShapeCheck) {
+            completed = check.completed
+            total = check.steps.count
+            current = check.current
+            wrong = check.heardWrongNote
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(ToolkitStrings.text("Check chord shape")).tunerSectionTitle()
+            if let shapeStatus {
+                ProgressView(value: Double(shapeStatus.completed), total: Double(max(1, shapeStatus.total)))
+                    .accessibilityValue("\(shapeStatus.completed) / \(shapeStatus.total)")
+                if let current = shapeStatus.current {
+                    Text(ToolkitStrings.format("Pluck string %@ · %@", current.stringNumber.formatted(),
+                                                current.note.description()))
+                        .font(.headline)
+                    if let wrong = shapeStatus.wrong {
+                        Text(ToolkitStrings.format("Heard %@. Pluck %@ again.", wrong.description(),
+                                                    current.note.description()))
+                            .foregroundStyle(.secondary)
+                    }
+                    Button(ToolkitStrings.text("Cancel")) { stopShapeCheck() }
+                } else {
+                    Text(ToolkitStrings.format("All %@ expected pitches matched", shapeStatus.total.formatted()))
+                        .foregroundStyle(TunerTheme.inTune)
+                    Button(ToolkitStrings.text("Check again")) { startShapeCheck() }
+                        .disabled(!controller.isRunning)
+                }
+            } else {
+                Button(ToolkitStrings.text("Start shape check")) { startShapeCheck() }
+                    .buttonStyle(ToolkitButtonStyle(prominent: true))
+                    .disabled(!controller.isRunning || voicing.soundingStringCount == 0)
+            }
+            DisclosureGroup(ToolkitStrings.text("Check one string")) { manualCheck }
+            Text(ToolkitStrings.text("Checks the expected pitches in order. The microphone cannot tell apart strings playing the same pitch."))
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .buttonStyle(ToolkitButtonStyle())
+        .tunerCard()
+        .onChange(of: controller.reading) { _, reading in updateChecks(reading) }
+        .onChange(of: controller.isRunning) { _, running in
+            if !running { stopShapeCheck(); resetManualCheck() }
+        }
+        .onChange(of: controller.referencePitch) { _, _ in
+            stopShapeCheck()
+            resetManualCheck()
+        }
+    }
+
+    private func startShapeCheck() {
+        resetManualCheck()
+        let check = ChordShapeCheck(voicing: voicing, referencePitch: controller.referencePitch,
+            startedAt: Date.timeIntervalSinceReferenceDate, initialRMS: controller.reading.rms)
+        capture.check = check
+        shapeStatus = ShapeStatus(check)
+    }
+
+    private func stopShapeCheck() {
+        capture.check = nil
+        shapeStatus = nil
+    }
+
+    private func resetManualCheck() {
+        checkedString = nil
+        checkedPitch = nil
+        checkReady = false
+    }
+
+    private func updateChecks(_ reading: TunerReading) {
+        let playback = controller.hasPlaybackInterference(at: reading.timestamp)
+        if var check = capture.check, check.current != nil {
+            check.ingest(reading, playback: playback)
+            capture.check = check
+            let status = ShapeStatus(check)
+            if shapeStatus != status { shapeStatus = status }
+        }
+        guard checkedString != nil, reading.timestamp - checkStarted > 0.25 else { return }
+        if playback {
+            checkReady = false
+            return
+        }
+        if reading.rms < reading.gate {
+            checkReady = true
+            return
+        }
+        guard checkReady, !reading.isHeld, reading.clarity >= 0.55, let frequency = reading.frequency,
+              frequency.isFinite, frequency > 0 else { return }
+        checkedPitch = frequency
+    }
+
+    private var manualCheck: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Select a sounding string, mute all strings briefly, then pluck only that string while holding the shape.")
+                .font(.caption).foregroundStyle(.secondary)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack {
+                    ForEach(Array(voicing.frets.indices), id: \.self) { index in
+                        if let note = voicing.note(forStringIndex: index) {
+                            Button("\(voicing.frets.count - index): \(note.description())") {
+                                stopShapeCheck()
+                                checkedString = index
+                                checkedPitch = nil
+                                checkReady = false
+                                checkStarted = Date.timeIntervalSinceReferenceDate
+                            }
+                            .buttonStyle(ToolkitButtonStyle())
+                            .tint(checkedString == index ? TunerTheme.accent : .secondary)
+                        }
+                    }
+                }
+            }
+            if let index = checkedString, let expected = voicing.note(forStringIndex: index) {
+                if let pitch = checkedPitch {
+                    let target = NoteMath.frequency(of: expected, referencePitch: controller.referencePitch)
+                    let cents = NoteMath.cents(from: pitch, to: target)
+                    if abs(cents) <= 35 {
+                        Text("Pitch matches \(expected.description()) (\(Int(cents.rounded())) ¢).")
+                            .foregroundStyle(TunerTheme.inTune)
+                    } else {
+                        let heard = NoteMath.nearestNote(forFrequency: pitch, referencePitch: controller.referencePitch)?.note.description() ?? "—"
+                        Text("Heard \(heard); expected \(expected.description()). Try plucking again.")
+                            .foregroundStyle(.secondary)
+                    }
+                } else {
+                    Text(checkReady ? "Waiting for string \(voicing.frets.count - index) · \(expected.description())…" : "Mute the strings briefly, then pluck string \(voicing.frets.count - index).")
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
 }
 
 /// Twelve pitch-class bars, highlighting notes the target chord needs.

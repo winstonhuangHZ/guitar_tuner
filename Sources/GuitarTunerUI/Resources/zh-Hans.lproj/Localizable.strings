@@ -25,6 +25,7 @@
 "Adaptive" = "自动调整难度";
 "Add string" = "添加琴弦";
 "Advanced" = "高级";
+"All %@ expected pitches matched" = "预期的 %@ 个音全部匹配";
 "All playable chords" = "所有可弹奏的和弦";
 "All tunings" = "全部调弦";
 "All" = "全部";
@@ -64,7 +65,11 @@
 "Capo %@" = "变调夹：第 %@ 品";
 "Capo" = "变调夹";
 "Challenge duration" = "挑战时长";
+"Check again" = "再检查一次";
+"Check chord shape" = "检查和弦指法";
 "Check notes" = "检查音符";
+"Check one string" = "检查单根弦";
+"Checks the expected pitches in order. The microphone cannot tell apart strings playing the same pitch." = "按顺序检查预期音高。麦克风无法区分发出相同音高的琴弦。";
 "Choose a pack with at least two playable chords for this tuning." = "请选择在当前调弦下至少有两个可弹奏和弦的题组。";
 "Choose chords" = "选择和弦";
 "Choose each open-string note, from the thickest string to the thinnest." = "从最粗的弦到最细的弦，依次选择每根空弦的音高。";
@@ -166,6 +171,7 @@
 "Hear the Chord" = "听辨和弦";
 "Hear the reference root, then identify the chord quality" = "先听参考根音，再辨认和弦性质";
 "Hear the tonic, then identify the scale degree" = "先听主音，再辨认随后音符的音级";
+"Heard %@. Pluck %@ again." = "听到 %@。请再弹一次 %@。";
 "Heavy / Metal" = "重型／金属";
 "Held" = "保持达标";
 "High-strung" = "高音弦配置";
@@ -322,6 +328,7 @@
 "Playback volume" = "播放音量";
 "Playing reference" = "正在播放参考音";
 "Pluck once. Hold the starting note until it locks, then bend the same note without plucking again." = "拨弦一次，等原音锁定后直接推弦，不用再拨。";
+"Pluck string %@ · %@" = "拨第 %@ 弦 · %@";
 "Position" = "把位";
 "Positions 1–4" = "第 1 至第 4 把位";
 "Practice Journal" = "练习记录";
@@ -401,6 +408,7 @@
 "Start Listening" = "开始监听";
 "Start Time Attack with your saved setup." = "使用上次的设置开始限时挑战。";
 "Start listening" = "开始监听";
+"Start shape check" = "开始逐弦检查";
 "Start tuning when you’re ready to use the microphone. Shape quizzes and listening exercises are available from Practice without microphone access." = "准备好使用麦克风后即可开始调音。和弦指法测验和听力练习无需麦克风，可在「练习」中打开。";
 "Start tuning" = "开始调音";
 "Start" = "开始";

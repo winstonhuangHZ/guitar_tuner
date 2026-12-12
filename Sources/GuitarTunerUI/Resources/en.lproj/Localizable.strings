@@ -25,6 +25,7 @@
 "Adaptive" = "Adaptive";
 "Add string" = "Add string";
 "Advanced" = "Advanced";
+"All %@ expected pitches matched" = "All %@ expected pitches matched";
 "All playable chords" = "All playable chords";
 "All tunings" = "All tunings";
 "All" = "All";
@@ -64,7 +65,11 @@
 "Capo %@" = "Capo %@";
 "Capo" = "Capo";
 "Challenge duration" = "Challenge duration";
+"Check again" = "Check again";
+"Check chord shape" = "Check chord shape";
 "Check notes" = "Check notes";
+"Check one string" = "Check one string";
+"Checks the expected pitches in order. The microphone cannot tell apart strings playing the same pitch." = "Checks the expected pitches in order. The microphone cannot tell apart strings playing the same pitch.";
 "Choose a pack with at least two playable chords for this tuning." = "Choose a pack with at least two playable chords for this tuning.";
 "Choose chords" = "Choose chords";
 "Choose each open-string note, from the thickest string to the thinnest." = "Choose each open-string note, from the thickest string to the thinnest.";
@@ -166,6 +171,7 @@
 "Hear the Chord" = "Hear the Chord";
 "Hear the reference root, then identify the chord quality" = "Hear the reference root, then identify the chord quality";
 "Hear the tonic, then identify the scale degree" = "Hear the tonic, then identify the scale degree";
+"Heard %@. Pluck %@ again." = "Heard %@. Pluck %@ again.";
 "Heavy / Metal" = "Heavy / Metal";
 "Held" = "Held";
 "High-strung" = "High-strung";
@@ -322,6 +328,7 @@
 "Playback volume" = "Playback volume";
 "Playing reference" = "Playing reference";
 "Pluck once. Hold the starting note until it locks, then bend the same note without plucking again." = "Pluck once. Hold the starting note until it locks, then bend the same note without plucking again.";
+"Pluck string %@ · %@" = "Pluck string %@ · %@";
 "Position" = "Position";
 "Positions 1–4" = "Positions 1–4";
 "Practice Journal" = "Practice Journal";
@@ -401,6 +408,7 @@
 "Start Listening" = "Start Listening";
 "Start Time Attack with your saved setup." = "Start Time Attack with your saved setup.";
 "Start listening" = "Start listening";
+"Start shape check" = "Start shape check";
 "Start tuning when you’re ready to use the microphone. Shape quizzes and listening exercises are available from Practice without microphone access." = "Start tuning when you’re ready to use the microphone. Shape quizzes and listening exercises are available from Practice without microphone access.";
 "Start tuning" = "Start tuning";
 "Start" = "Start";

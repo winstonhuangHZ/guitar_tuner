@@ -84,9 +84,13 @@ public final class TunerController {
         if let target { UserDefaults.standard.set(target, forKey: "bendTargetCents") }
     }
 
+    public func hasPlaybackInterference(at time: TimeInterval) -> Bool {
+        playback.canContaminateInput(at: time)
+    }
+
     private func consumeBendReading(_ reading: TunerReading) {
         guard isRunning, captureOwners.values.contains(.bend) else { return }
-        let playbackActive = playback.canContaminateInput(at: reading.timestamp)
+        let playbackActive = hasPlaybackInterference(at: reading.timestamp)
         let completed = bendCapture.ingest(reading, playback: playbackActive)
         // Idle and acquisition timestamps are internal to the detector. Only changes
         // visible to the player need to invalidate the practice view.
