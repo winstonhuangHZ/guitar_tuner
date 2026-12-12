@@ -135,8 +135,12 @@ public final class ChromaAnalyzer: @unchecked Sendable {
     /// trades some low-bass latency for usable pitch-class separation without making every
     /// standard-tuning frame more expensive.
     public var recommendedWindowSize: Int {
+        Self.recommendedWindowSize(forFirstMIDINote: firstMIDINote)
+    }
+
+    public static func recommendedWindowSize(forFirstMIDINote firstMIDINote: Int) -> Int {
         if firstMIDINote <= 32 { return 32768 }
-        if firstMIDINote < Self.defaultFirstMIDINote { return 16384 }
+        if firstMIDINote < defaultFirstMIDINote { return 16384 }
         return 8192
     }
 
