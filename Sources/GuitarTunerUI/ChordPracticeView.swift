@@ -71,6 +71,7 @@ public struct ChordPracticeView: View {
         .onChange(of: selectedIndex) { _, _ in selectShape() }
         .modifier(StringCheckObserver(controller: controller, onReading: updateStringCheck))
         .onDisappear {
+            controller.stopPracticeReference(owner: captureOwner)
             controller.practiceTarget = nil
             controller.releaseCapture(for: captureOwner)
         }
@@ -224,7 +225,7 @@ public struct ChordPracticeView: View {
             }
             Text("Candidate shapes are based on note and fret limits; check that each one is comfortable to play.")
                 .font(.caption).foregroundStyle(.secondary)
-            Button { controller.playPracticeChord(capoFret: 0) } label: {
+            Button { controller.playPracticeChord(capoFret: 0, owner: captureOwner) } label: {
                 Label("Hear this chord", systemImage: "speaker.wave.2.fill")
             }.buttonStyle(ToolkitButtonStyle(prominent: true))
         }.tunerCard()

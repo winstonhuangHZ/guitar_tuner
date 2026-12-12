@@ -76,6 +76,7 @@
 "Chord Switching" = "Chord Switching";
 "Chord Time Attack" = "Chord Time Attack";
 "Chord library" = "Chord library";
+"Chord sound" = "Chord sound";
 "Chords for this level" = "Chords for this level";
 "Chords" = "Chords";
 "Chromatic" = "Chromatic";
@@ -266,6 +267,7 @@
 "Name the marked position" = "Name the marked position";
 "Name this chord shape" = "Name this chord shape";
 "Natural minor" = "Natural minor";
+"Neutral" = "Neutral";
 "New tuning" = "New tuning";
 "Next note" = "Next note";
 "Next position" = "Next position";

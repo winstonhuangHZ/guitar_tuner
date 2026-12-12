@@ -250,6 +250,37 @@ func runToneSynthesizerChecks(_ runner: CheckRunner) {
     runner.lessOrEqual(chord.map { abs($0) }.max() ?? 1, 0.91, "chord mix stays below full scale")
     runner.expect(chord.allSatisfy { $0.isFinite }, "chord mix is finite")
 
+    let guitarChords = [
+        ("E", [0, 1, 2, 3, 4, 5], [40, 47, 52, 56, 59, 64]),
+        ("C", [1, 2, 3, 4, 5], [48, 52, 55, 60, 64]),
+        ("D", [2, 3, 4, 5], [50, 57, 62, 66]),
+    ]
+    for (id, strings, pitches) in guitarChords {
+        let shape = ChordLibrary.voicing(id: id)!
+        let stroke = ToneSynthesizer.guitarDownstroke(of: shape)
+        runner.equal(stroke.map(\.stringIndex), strings, "\(id) plays only sounding strings, bass side first")
+        runner.equal(stroke.map(\.midiNumber), pitches, "\(id) sounds the exact fretted pitches")
+        let capoed = ToneSynthesizer.guitarDownstroke(of: shape, capoFret: 2)
+        runner.equal(capoed.map(\.midiNumber), pitches.map { $0 + 2 }, "\(id) capo raises every sounding string")
+        runner.equal(stroke.map { Int(($0.delay * sampleRate).rounded()) },
+                     strings.map { ($0 - strings[0]) * 576 }, "\(id) downstroke uses distinct sample onsets")
+        let reference = LearningQuestion.chordReference(shape, capo: 2)
+        let pcm = ToneSynthesizer.learningAudio(reference, sampleRate: sampleRate, referencePitch: 442, volume: 0.5)
+        runner.equal(pcm.count, 38_400, "\(id) reference has the advertised clip length")
+        runner.expect(pcm.allSatisfy(\.isFinite), "\(id) guitar buffer has finite samples")
+        runner.near(Double(pcm.map { abs($0) }.max() ?? 0), 0.4, accuracy: 1e-6, "\(id) respects output volume")
+        runner.equal(ToneSynthesizer.learningAudio(reference, sampleRate: sampleRate, referencePitch: 442, volume: 0.5),
+                     pcm, "\(id) replay is deterministic")
+    }
+    let unison = ChordVoicing(id: "unison", root: .e, quality: .power,
+                              frets: [nil, nil, nil, nil, 5, 0])
+    let doubled = ToneSynthesizer.guitarDownstroke(of: unison)
+    runner.equal(doubled.map(\.midiNumber), [64, 64], "two strings sounding one pitch get two attacks")
+    runner.equal(doubled.map(\.delay), [0, 0.012], "unison attacks preserve string order")
+    let muted = ChordVoicing(id: "silent", root: .e, quality: .major, frets: Array(repeating: nil, count: 6))
+    runner.expect(ToneSynthesizer.guitarStrum(muted, duration: 0.8, sampleRate: sampleRate).isEmpty,
+                  "a muted shape has no audio")
+
     let accent = ToneSynthesizer.click(accented: true, sampleRate: sampleRate)
     let plain = ToneSynthesizer.click(accented: false, sampleRate: sampleRate)
     runner.greater(accent.count, plain.count, "the accent click is longer")

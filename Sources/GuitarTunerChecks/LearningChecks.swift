@@ -103,7 +103,24 @@ func runLearningChecks(_ runner: CheckRunner) {
         runner.expect(zip(items, items.dropFirst()).allSatisfy { $0.explanation != $1.explanation },
                       "\(mode) avoids adjacent skill repeats")
     }
+    let guitarQuality = LearningQuestions.make(mode: .quality, difficulty: .beginner, count: 10,
+        tuning: .standardGuitar, capo: 2, guitarChordAudio: true, seed: 7)
+    for q in guitarQuality {
+        guard let stroke = q.guitarVoicings?[1] else {
+            runner.expect(false, "eligible chord quality questions use a guitar triad")
+            continue
+        }
+        runner.equal(ToneSynthesizer.guitarDownstroke(of: stroke, capoFret: 2).map(\.stringIndex),
+                     [2, 3, 4], "major and minor listening examples use the same strings")
+        runner.equal(q.audio[1], stroke.notes.map { Double($0.midiNumber + 2) }, "the guitar renderer keeps all ear-training pitches")
+        runner.equal(q.audio[0], [q.audio[1][0]], "the reference root matches the chord")
+    }
+    let neutralQuality = LearningQuestions.make(mode: .quality, difficulty: .advanced, count: 10,
+        tuning: .standardGuitar, guitarChordAudio: true, seed: 7)
+    runner.expect(neutralQuality.allSatisfy { $0.guitarVoicings == nil },
+                  "unavailable guitar coverage keeps the entire harder exercise neutral")
     let pair = LearningQuestion.pitchPair(first: 60, second: 60.35)
+    runner.expect(pair.guitarVoicings == nil, "Pitch Challenge keeps both notes on the same neutral voice")
     runner.equal(pair.eventBeats, [2, 1, 2], "pitch playback schedules equal notes around a gap")
     runner.expect(pair.audio[1].isEmpty, "pitch pair gap is silent")
     let frequencyA = NoteMath.frequency(midiNumber: pair.audio[0][0])

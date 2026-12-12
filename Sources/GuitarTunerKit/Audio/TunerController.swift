@@ -386,6 +386,9 @@ public final class TunerController {
 
     // MARK: - Lifecycle
 
+    var practiceReferenceTask: Task<Void, Never>?
+    var practiceReferenceID: UUID?
+    var practiceReferenceOwner: UUID?
     private var learningPlaybackID: UUID?
     private var learningPlaybackOwner: UUID?
     private var captureGeneration = UUID()
@@ -441,7 +444,11 @@ public final class TunerController {
         let rate = outputSampleRate
         let reference = referencePitch
         let samples = await Self.renderLearningAudio(question, rate: rate, reference: reference, volume: volume)
-        guard !Task.isCancelled, learningPlaybackID == id, !samples.isEmpty else { return }
+        guard learningPlaybackID == id else { return }
+        guard !Task.isCancelled, !samples.isEmpty else {
+            stopLearningAudio(owner: owner)
+            return
+        }
         do {
             try startPlaybackEngine()
             playback.playTone(samples)
@@ -472,23 +479,7 @@ public final class TunerController {
     private nonisolated static func renderLearningAudio(
         _ question: LearningQuestion, rate: Double, reference: Double, volume: Double
     ) async -> [Float] {
-        let partials: [Double]
-        switch question.timbre {
-        case 1: partials = [1, 0.18, 0.40, 0.11]
-        case 2: partials = [1, 0.72, 0.12, 0.22, 0.06]
-        default: partials = ToneSynthesizer.pluckPartials
-        }
-        return question.audio.enumerated().flatMap { index, notes -> [Float] in
-            let frequencies = notes.map { NoteMath.frequency(midiNumber: $0, referencePitch: reference) }
-            let beats = question.eventBeats.flatMap { $0.indices.contains(index) ? $0[index] : nil } ?? 1
-            let duration = question.beatSeconds * Double(beats)
-            if notes.isEmpty { return Array(repeating: 0, count: Int(rate * duration)) }
-            let samples = ToneSynthesizer.chord(frequencies: frequencies, duration: duration, sampleRate: rate, partials: partials)
-            let peak = samples.reduce(Float.zero) { max($0, abs($1)) }
-            guard peak > 0 else { return samples }
-            let gain = Float(min(1, max(0, volume))) * 0.8 / peak
-            return samples.map { $0 * gain }
-        }
+        ToneSynthesizer.learningAudio(question, sampleRate: rate, referencePitch: reference, volume: volume)
     }
 
     public func toggle() async {

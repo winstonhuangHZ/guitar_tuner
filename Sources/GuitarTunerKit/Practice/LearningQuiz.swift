@@ -69,6 +69,8 @@ public struct LearningQuestion: Codable, Equatable, Sendable {
     public var timbre: Int?
     public var requiredPitchClasses: Set<Int>?
     public var eventBeats: [Int]?
+    public var guitarVoicings: [ChordVoicing?]?
+    public var guitarCapo: Int?
     public var tapOffsets: [Int]?
     public var promptKey: String?
     public var promptArguments: [String]?
@@ -86,6 +88,33 @@ public struct LearningQuestion: Codable, Equatable, Sendable {
         return item
     }
 
+    public static func chordReference(_ voicing: ChordVoicing, capo: Int, duration: Double = 0.8) -> Self {
+        var item = chordReference(voicing.notes.map { $0.midiNumber + capo })
+        item.beatSeconds = duration
+        item.guitarVoicings = [voicing]
+        item.guitarCapo = capo
+        return item
+    }
+
+    static func progressionReference(_ progression: Progression, capo: Int, beatSeconds: Double) -> Self {
+        var item = Self(prompt: "", choices: [], correct: 0, explanation: "")
+        item.audio = progression.steps.map { step in step.voicing.notes.map { Double($0.midiNumber + capo) } }
+        item.beatSeconds = beatSeconds
+        item.eventBeats = progression.steps.map(\.beats)
+        item.guitarVoicings = progression.steps.map(\.voicing)
+        item.guitarCapo = capo
+        return item
+    }
+
+    public func audioDuration(at index: Int) -> Double {
+        let beats = eventBeats.flatMap { $0.indices.contains(index) ? $0[index] : nil } ?? 1
+        return beatSeconds * Double(beats)
+    }
+
+    public var audioDuration: Double {
+        audio.indices.reduce(0) { $0 + audioDuration(at: $1) }
+    }
+
     public static func pitchPair(first: Double, second: Double) -> Self {
         var item = Self(prompt: "", choices: [], correct: 0, explanation: "",
                         audio: [[first], [], [second]])
@@ -96,10 +125,17 @@ public struct LearningQuestion: Codable, Equatable, Sendable {
 }
 
 public enum LearningQuestions {
+    public static func offersGuitarChordAudio(for mode: LearningMode, difficulty: LearningDifficulty,
+                                             tuning: TuningPreset) -> Bool {
+        (mode == .quality || mode == .hear) && difficulty == .beginner
+            && tuning.strings.map(\.midiNumber) == TuningPreset.standardGuitar.strings.map(\.midiNumber)
+    }
+
     public static func make(
         mode: LearningMode, difficulty: LearningDifficulty, count: Int,
         tuning: TuningPreset, capo: Int = 0, cents: Double? = nil, intervalStyle: Int = 0,
-        chordRange: [ChordChoice]? = nil, mixedChordQuiz: Bool = false, tapRhythm: Bool = false, seed: UInt64
+        chordRange: [ChordChoice]? = nil, mixedChordQuiz: Bool = false, tapRhythm: Bool = false,
+        guitarChordAudio: Bool = false, seed: UInt64
     ) -> [LearningQuestion] {
         var rng = SeededRandom(state: seed)
         let level = LearningDifficulty.allCases.firstIndex(of: difficulty) ?? 0
@@ -250,6 +286,21 @@ public enum LearningQuestions {
                 let qualities: [ChordQuality] = [.major, .minor] + (level > 0 ? [.diminished, .augmented] : [])
                     + (level == 2 ? [.sus2, .sus4, .dominantSeventh, .majorSeventh, .minorSeventh] : [])
                 let quality = qualities[drawSkill(qualities.count)]
+                if guitarChordAudio, offersGuitarChordAudio(for: mode, difficulty: difficulty, tuning: tuning) {
+                    // Both choices use strings D–G–B and the same root and fifth frets.
+                    let rootFret = Int.random(in: 3...10, using: &rng)
+                    let midi = tuning.strings[2].midiNumber + rootFret
+                    let shape = ChordVoicing(id: "listening-triad", root: Note(midiNumber: midi).name,
+                        quality: quality, tuning: tuning,
+                        frets: [nil, nil, rootFret, rootFret - (quality == .major ? 1 : 2), rootFret - 2, nil],
+                        baseFret: rootFret - 2)
+                    var item = question("Hear the reference root, then identify the chord quality",
+                        answer: quality.displayName, options: qualities.map(\.displayName),
+                        audio: [[Double(midi + capo)], shape.notes.map { Double($0.midiNumber + capo) }])
+                    item.guitarVoicings = [nil, shape]
+                    item.guitarCapo = capo
+                    return item
+                }
                 var notes = quality.intervals.map { root + Double($0) }
                 // sus2/sus4 become ambiguous under inversion without a reference bass.
                 if level > 0 && quality != .sus2 && quality != .sus4 && Bool.random(using: &rng) {

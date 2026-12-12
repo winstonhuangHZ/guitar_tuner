@@ -47,6 +47,7 @@ public struct PracticeProgressView: View {
             controller.refreshHistorySummary()
         }
         .onDisappear {
+            controller.stopPracticeReference(owner: captureOwner)
             if controller.isProgressionRunning {
                 controller.stopProgression()
                 controller.stopMetronome()
@@ -261,7 +262,7 @@ public struct PracticeProgressView: View {
                 Button("Reset run") { controller.resetProgression() }
                     .buttonStyle(ToolkitButtonStyle())
                     .controlSize(.small)
-                Button("Hear it") { controller.playProgressionReference() }
+                Button("Hear it") { controller.playProgressionReference(owner: captureOwner) }
                     .buttonStyle(ToolkitButtonStyle())
                     .controlSize(.small)
                 Spacer()

@@ -76,6 +76,7 @@
 "Chord Switching" = "和弦切换";
 "Chord Time Attack" = "和弦限时挑战";
 "Chord library" = "和弦库";
+"Chord sound" = "和弦音色";
 "Chords for this level" = "适合当前难度的和弦";
 "Chords" = "和弦";
 "Chromatic" = "十二平均律";
@@ -266,6 +267,7 @@
 "Name the marked position" = "说出标记位置的音名";
 "Name this chord shape" = "辨认图中的和弦";
 "Natural minor" = "自然小调";
+"Neutral" = "中性";
 "New tuning" = "新建调弦";
 "Next note" = "下一个音";
 "Next position" = "下一个位置";

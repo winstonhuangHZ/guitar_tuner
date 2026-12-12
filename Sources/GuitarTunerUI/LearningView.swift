@@ -14,6 +14,7 @@ struct LearningView: View {
     @State private var generating = false
     @State private var timed = false
     @State private var intervalStyle = 0
+    @State private var guitarChordAudio = false
     @State private var cents = 0.0
     @State private var volume = 0.65
     @State private var questions: [LearningQuestion] = []
@@ -173,6 +174,11 @@ struct LearningView: View {
             }
             if selection == .name { Toggle(ToolkitStrings.text("Mix naming and shape questions"), isOn: $mixedChordQuiz) }
             if selection == .rhythm { Toggle(ToolkitStrings.text("Listen and tap back"), isOn: $tapRhythm) }
+            if LearningQuestions.offersGuitarChordAudio(for: selection, difficulty: difficulty, tuning: controller.preset) {
+                ToolkitChoiceGroup(title: "Chord sound", selection: $guitarChordAudio, values: [false, true]) {
+                    Text(ToolkitStrings.text($0 ? "Guitar" : "Neutral"))
+                }
+            }
             if selection == .pitchMatch {
                 Picker(ToolkitStrings.text("Pitch tolerance"), selection: $pitchTolerance) {
                     ForEach([10, 15, 25, 50], id: \.self) { Text("\($0)¢").tag($0) }
@@ -301,9 +307,7 @@ struct LearningView: View {
                         Toggle(ToolkitStrings.text("Show shape"), isOn: $showShape)
                         if let diagram = item.diagram {
                             Button(ToolkitStrings.text("Hear reference chord"), systemImage: "speaker.wave.2") {
-                                play(LearningQuestion.chordReference(diagram.notes.map {
-                                    $0.midiNumber + controller.capoFret
-                                }))
+                                play(LearningQuestion.chordReference(diagram, capo: controller.capoFret))
                             }
                             .disabled(playingChordReference || feedbackStarted != nil)
                         }
@@ -431,6 +435,7 @@ struct LearningView: View {
         let cents = cents
         let intervalStyle = intervalStyle
         let tapRhythm = tapRhythm
+        let guitarChordAudio = guitarChordAudio
         let mixedChordQuiz = mixedChordQuiz
         let range: [ChordChoice]?
         if mode.usesChordInput {
@@ -451,7 +456,8 @@ struct LearningView: View {
         let task = Task.detached(priority: .userInitiated) {
             LearningQuestions.make(mode: mode, difficulty: difficulty, count: count, tuning: tuning,
                                    capo: capo, cents: cents > 0 ? cents : nil, intervalStyle: intervalStyle,
-                                   chordRange: range, mixedChordQuiz: mixedChordQuiz, tapRhythm: tapRhythm, seed: UInt64.random(in: .min ... .max))
+                                   chordRange: range, mixedChordQuiz: mixedChordQuiz, tapRhythm: tapRhythm,
+                                   guitarChordAudio: guitarChordAudio, seed: UInt64.random(in: .min ... .max))
         }
         let items = await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
         guard !Task.isCancelled else { return }
@@ -714,7 +720,7 @@ struct LearningView: View {
             do {
                 try await controller.playLearningAudio(item, volume: volume, owner: captureOwner)
                 if selection.usesChordInput {
-                    try await Task.sleep(for: .seconds(item.beatSeconds))
+                    try await Task.sleep(for: .seconds(item.audioDuration))
                     guard !Task.isCancelled, run == playbackRun else { return }
                     controller.stopLearningAudio(owner: captureOwner)
                     if selection == .play {

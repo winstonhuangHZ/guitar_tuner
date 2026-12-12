@@ -36,6 +36,7 @@ public extension TunerController {
     }
 
     func playReferenceTone(midiNumber: Double) {
+        stopPracticeReference()
         let frequency = NoteMath.frequency(midiNumber: midiNumber, referencePitch: selection.referencePitch)
         let rate = outputSampleRate
         // Synthesising a couple of seconds of audio is fast but not free; keep it off the
@@ -51,43 +52,42 @@ public extension TunerController {
 
     /// Plays the whole practice chord — the fastest way to hear what a shape should sound
     /// like before trying to play it.
-    func playPracticeChord(capoFret: Int? = nil) {
+    func playPracticeChord(capoFret: Int? = nil, owner: UUID? = nil) {
         guard let target = practiceTarget else { return }
-        let frequencies = ToneSynthesizer.frequencies(
-            of: target,
-            capoFret: capoFret ?? selection.capoFret,
-            referencePitch: selection.referencePitch
-        )
-        let rate = outputSampleRate
-        Task { [weak self] in
-            guard let self else { return }
-            guard !self.isMetronomeRunning, (try? self.startPlaybackEngine()) != nil else { return }
-            let samples = await Self.synthesizeChord(frequencies: frequencies, sampleRate: rate)
-            guard !samples.isEmpty else { return }
-            self.playback.playTone(samples)
-        }
+        playPracticeReference(.chordReference(target, capo: capoFret ?? selection.capoFret, duration: 2),
+                              owner: owner)
     }
 
     /// Plays a whole progression once, so the player can hear the changes before trying.
-    func playProgressionReference() {
-        guard customProgressionError == nil else { return }
-        let rate = outputSampleRate
-        let steps = progression.steps.map { step -> (frequencies: [Double], seconds: Double) in
-            let frequencies = ToneSynthesizer.frequencies(
-                of: step.voicing,
-                capoFret: selection.capoFret,
-                referencePitch: selection.referencePitch
-            )
-            let seconds = Double(step.beats) * metronomePattern.beatDuration(tempo: metronomeTempo)
-            return (frequencies, seconds)
-        }
+    func playProgressionReference(owner: UUID? = nil) {
+        guard customProgressionError == nil, !isProgressionRunning else { return }
+        playPracticeReference(.progressionReference(progression, capo: selection.capoFret,
+            beatSeconds: metronomePattern.beatDuration(tempo: metronomeTempo)), owner: owner)
+    }
 
-        Task { [weak self] in
-            guard let self else { return }
-            guard !self.isMetronomeRunning, (try? self.startPlaybackEngine()) != nil else { return }
-            let samples = await Self.synthesizeProgression(steps: steps, sampleRate: rate)
-            guard !samples.isEmpty else { return }
-            self.playback.playTone(samples)
+    func stopPracticeReference(owner: UUID? = nil) {
+        guard let id = practiceReferenceID, owner == nil || owner == practiceReferenceOwner else { return }
+        practiceReferenceID = nil
+        practiceReferenceOwner = nil
+        practiceReferenceTask?.cancel()
+        practiceReferenceTask = nil
+        stopLearningAudio(owner: id)
+    }
+
+    private func playPracticeReference(_ question: LearningQuestion, owner: UUID?) {
+        guard !question.audio.isEmpty, !isMetronomeRunning else { return }
+        stopPracticeReference()
+        let id = UUID()
+        practiceReferenceID = id
+        practiceReferenceOwner = owner
+        practiceReferenceTask = Task { [weak self] in
+            guard let self, !Task.isCancelled else { return }
+            do {
+                try await self.playLearningAudio(question, volume: 0.55, owner: id)
+                try await Task.sleep(for: .seconds(question.audioDuration + 0.05))
+            } catch {}
+            guard self.practiceReferenceID == id else { return }
+            self.stopPracticeReference()
         }
     }
 
@@ -104,27 +104,9 @@ public extension TunerController {
         )
     }
 
-    nonisolated static func synthesizeChord(frequencies: [Double], sampleRate: Double) async -> [Float] {
-        ToneSynthesizer.chord(frequencies: frequencies, duration: 2.0, sampleRate: sampleRate)
-    }
-
-    nonisolated static func synthesizeProgression(
-        steps: [(frequencies: [Double], seconds: Double)],
-        sampleRate: Double
-    ) async -> [Float] {
-        var samples: [Float] = []
-        for step in steps where !step.frequencies.isEmpty {
-            samples += ToneSynthesizer.chord(
-                frequencies: step.frequencies,
-                duration: step.seconds,
-                sampleRate: sampleRate,
-                decay: 0.55
-            )
-        }
-        return samples
-    }
-
     func stopPlayback() {
+        stopPracticeReference()
+        stopLearningAudio()
         playback.stopAll()
         isMetronomeRunning = false
         lastBeat = nil
@@ -143,6 +125,7 @@ public extension TunerController {
     /// Brings the engine up first: the metronome plays through the same graph, and without
     /// it there is no player node to schedule clicks on.
     func startMetronomeWhenReady() async {
+        stopPracticeReference()
         stopLearningAudio()
         guard (try? startPlaybackEngine()) != nil else { return }
 
