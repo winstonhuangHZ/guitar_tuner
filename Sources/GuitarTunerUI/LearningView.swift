@@ -492,8 +492,10 @@ struct LearningView: View {
             hadUncertainty = true
         }
         guard outcome == "Correct" else { evidenceStart = nil; return }
-        guard let evidenceStart else { self.evidenceStart = .now; return }
-        guard evidenceStart.duration(to: .now) >= .milliseconds(300) else { return }
+        if selection != .play {
+            guard let evidenceStart else { self.evidenceStart = .now; return }
+            guard evidenceStart.duration(to: .now) >= .milliseconds(300) else { return }
+        }
         correct += 1
         recordAttempt(.correct, item: item)
         if selection == .switching { confirmationTimes.append(elapsed - questionStarted) }
